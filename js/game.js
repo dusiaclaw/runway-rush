@@ -18,10 +18,10 @@ const MAPS = {
     yellow: {kind: 'rw',  cx: 398,  cy: 262, dx: -0.503, dy: -0.864, L: 157, w: 21, tx: 455, ty: 359},
     blue:   {kind: 'pad', cx: 1116, cy: 204, r: 46, tx: 1116, ty: 204},
   }},
-  // Snowcap Peaks has its runways in the same places as Sunny Isle.
+  // Snowcap Peaks has its runways in the same places as Sunny Isle, landing from the same ends.
   snow: {name: 'Snowcap Peaks', img: 'assets/map-snow.jpg', T: {
-    red:    {kind: 'rw',  cx: 691,  cy: 364, dx: -0.857, dy: 0.516, L: 330, w: 29, tx: 936, ty: 216},
-    yellow: {kind: 'rw',  cx: 402,  cy: 268, dx: 0.503,  dy: 0.864, L: 155, w: 21, tx: 343, ty: 165},
+    red:    {kind: 'rw',  cx: 693,  cy: 363, dx: 0.857,  dy: -0.516, L: 330, w: 29, tx: 450, ty: 509},
+    yellow: {kind: 'rw',  cx: 398,  cy: 262, dx: -0.503, dy: -0.864, L: 157, w: 21, tx: 454, ty: 359},
     blue:   {kind: 'pad', cx: 1116, cy: 204, r: 46, tx: 1116, ty: 204},
   }},
   // Twin Coast: parallel red and orange runways.
@@ -38,11 +38,11 @@ const MAPS = {
     yellow: {kind: 'rw',  cx: 402,  cy: 268, dx: 0.503,  dy: 0.864, L: 155, w: 21, tx: 343, ty: 165},
     blue:   {kind: 'pad', cx: 1116, cy: 204, r: 46, tx: 1116, ty: 204},
   }},
-  // Desert Oasis: the orange runway lies at its own angle; planes land on it from its top end.
+  // Desert Oasis: red and yellow as on Sunny Isle; the orange runway lies at its own angle, landing from its top end.
   desert: {name: 'Desert Oasis', img: 'assets/map-desert.jpg', T: {
-    red:    {kind: 'rw',  cx: 691,  cy: 364, dx: -0.857, dy: 0.516, L: 330, w: 29, tx: 936, ty: 216},
+    red:    {kind: 'rw',  cx: 693,  cy: 363, dx: 0.857,  dy: -0.516, L: 330, w: 29, tx: 450, ty: 509},
     orange: {kind: 'rw',  cx: 658,  cy: 207, dx: -0.704, dy: 0.710, L: 192, w: 29, tx: 762, ty: 101},
-    yellow: {kind: 'rw',  cx: 402,  cy: 268, dx: 0.503,  dy: 0.864, L: 155, w: 21, tx: 343, ty: 165},
+    yellow: {kind: 'rw',  cx: 399,  cy: 262, dx: -0.503, dy: -0.864, L: 157, w: 21, tx: 455, ty: 359},
     blue:   {kind: 'pad', cx: 1116, cy: 204, r: 46, tx: 1116, ty: 204},
   }},
 };
