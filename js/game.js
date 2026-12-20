@@ -37,6 +37,13 @@ const MAPS = {
     yellow: {kind: 'rw',  cx: 402,  cy: 268, dx: 0.503,  dy: 0.864, L: 155, w: 21, tx: 343, ty: 165},
     blue:   {kind: 'pad', cx: 1116, cy: 204, r: 46, tx: 1116, ty: 204},
   }},
+  // Desert Oasis: the orange runway lies at its own angle; planes land on it from its top end.
+  desert: {name: 'Desert Oasis', img: 'assets/map-desert.jpg', T: {
+    red:    {kind: 'rw',  cx: 691,  cy: 364, dx: -0.857, dy: 0.516, L: 330, w: 29, tx: 936, ty: 216},
+    orange: {kind: 'rw',  cx: 658,  cy: 207, dx: -0.704, dy: 0.710, L: 192, w: 29, tx: 762, ty: 101},
+    yellow: {kind: 'rw',  cx: 402,  cy: 268, dx: 0.503,  dy: 0.864, L: 155, w: 21, tx: 343, ty: 165},
+    blue:   {kind: 'pad', cx: 1116, cy: 204, r: 46, tx: 1116, ty: 204},
+  }},
 };
 const COL = {red: '#ff5a4a', yellow: '#ffc82e', blue: '#3aa0ff', orange: '#ff8a3d'};
 const CNAME = {red: 'Red', yellow: 'Yellow', blue: 'Blue', orange: 'Orange'};
@@ -96,9 +103,16 @@ const LEVELS = [
   {map: 'cross', name: 'Valley Rain',   goal: 24, types: ALL4,  cap: 4, gap: [5, 3.2],   sp: 1.1,  ex: .25, wx: 'rain',  tip: 'Rain over the valley.'},
   {map: 'cross', name: 'Night Cross',   goal: 24, types: ALL4,  cap: 5, gap: [4.8, 3.1], sp: 1.15, ex: .3,  wx: 'night', tip: 'Two runways cross in the dark.'},
   {map: 'cross', name: 'Fog Valley',    goal: 26, types: ALL4,  cap: 5, gap: [4.6, 3],   sp: 1.15, ex: .35, wx: 'fog',   tip: 'Lots of express flights, hidden in the fog.'},
-  {map: 'cross', name: 'Grand Finale',  goal: 36, types: ALL4,  cap: 5, gap: [4, 2.5],   sp: 1.25, ex: .3,  wx: 'storm', tip: 'The busiest day the valley has ever seen.'},
+  {map: 'cross', name: 'Crosswind Chaos', goal: 32, types: ALL4, cap: 5, gap: [4.2, 2.6], sp: 1.2, ex: .3,  wx: 'storm', tip: 'The busiest day the valley has ever seen.'},
+  // Desert Oasis
+  {map: 'desert', name: 'Mirage',       goal: 20, types: ALL4,  cap: 4, gap: [5.2, 3.4], sp: 1.1,  ex: .25, wx: 'day',   tip: 'Welcome to Desert Oasis. The orange runway sits at its own angle, and planes land on it from the top.'},
+  {map: 'desert', name: 'Dune Dash',    goal: 24, types: ALL4,  cap: 4, gap: [5, 3.2],   sp: 1.15, ex: .3,  wx: 'dusk',  tip: 'Sunset over the dunes, and the traffic keeps coming.'},
+  {map: 'desert', name: 'Sandstorm',    goal: 24, types: ALL4,  cap: 5, gap: [4.8, 3.1], sp: 1.15, ex: .3,  wx: 'sand',  tip: 'Blowing sand hides the planes. Watch for their rings and paths.'},
+  {map: 'desert', name: 'Desert Night', goal: 26, types: ALL4,  cap: 5, gap: [4.6, 3],   sp: 1.2,  ex: .3,  wx: 'night', tip: 'A clear desert night. Only the runway lights guide you.'},
+  {map: 'desert', name: 'Gold Rush',    goal: 28, types: ALL4,  cap: 5, gap: [4.4, 2.8], sp: 1.2,  ex: .55, wx: 'day',   tip: 'Express flights everywhere. A great level for earning coins.'},
+  {map: 'desert', name: 'Grand Finale', goal: 40, types: ALL4,  cap: 5, gap: [3.8, 2.4], sp: 1.3,  ex: .35, wx: 'sand',  tip: 'The busiest day of all, in a sandstorm.'},
 ].map(l => ({...l, s2: Math.round(l.goal * 1.4) * 10, s3: Math.round(l.goal * 2.2) * 10}));
-const WXNAME = {day: 'Clear skies', dusk: 'Dusk', rain: 'Rain', night: 'Night', fog: 'Fog', storm: 'Thunderstorm', snow: 'Snowfall', blizzard: 'Blizzard'};
+const WXNAME = {day: 'Clear skies', dusk: 'Dusk', rain: 'Rain', night: 'Night', fog: 'Fog', storm: 'Thunderstorm', snow: 'Snowfall', blizzard: 'Blizzard', sand: 'Sandstorm'};
 const ENDLESS_WX = ['day', 'dusk', 'rain', 'night', 'fog', 'storm'];
 
 /* ---------- shop ---------- */
@@ -550,13 +564,18 @@ function drawBadges(p, now) {
   }
 }
 
-function drawFog() {
+function drawFog(rgb = '236,241,246', veil = 'rgba(232,238,244,.2)') {
   for (const f of FOG) {
     const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
-    g.addColorStop(0, 'rgba(236,241,246,.94)'); g.addColorStop(.55, 'rgba(236,241,246,.75)'); g.addColorStop(1, 'rgba(236,241,246,0)');
+    g.addColorStop(0, `rgba(${rgb},.94)`); g.addColorStop(.55, `rgba(${rgb},.75)`); g.addColorStop(1, `rgba(${rgb},0)`);
     ctx.fillStyle = g; ctx.fillRect(f.x - f.r, f.y - f.r, f.r * 2, f.r * 2);
   }
-  ctx.fillStyle = 'rgba(232,238,244,.2)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = veil; ctx.fillRect(0, 0, W, H);
+}
+function drawSand() {
+  ctx.save(); ctx.strokeStyle = 'rgba(255,236,196,.55)'; ctx.lineWidth = 1.4; ctx.beginPath();
+  for (const d of RAIN) { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + 26, d.y + 3); }
+  ctx.stroke(); ctx.restore();
 }
 function drawRain() {
   ctx.save(); ctx.strokeStyle = 'rgba(225,238,255,.5)'; ctx.lineWidth = 1.6; ctx.beginPath();
@@ -575,8 +594,12 @@ function stepWeather(dt) {
     if (f.y > V.y1 + 10) { f.y = V.y0 - 10; f.x = rnd(V.x0, V.x1 + 150); }
     if (f.x < V.x0 - 20) f.x = V.x1 + 10;
   }
-  for (const f of FOG) { f.x += f.v * dt; if (f.x - f.r > W) { f.x = -f.r; f.y = rnd(0, H); } }
-  for (const d of RAIN) {
+  const fv = S.wx === 'sand' ? 4 : 1;
+  for (const f of FOG) { f.x += f.v * fv * dt; if (f.x - f.r > W) { f.x = -f.r; f.y = rnd(0, H); } }
+  if (S.wx === 'sand') for (const d of RAIN) {
+    d.x += 560 * d.v * dt; d.y += 50 * d.v * dt;
+    if (d.x > V.x1 + 30 || d.y > V.y1 + 10) { d.x = V.x0 - 40 - rnd(0, 120); d.y = rnd(V.y0 - 20, V.y1); }
+  } else for (const d of RAIN) {
     d.y += 640 * d.v * dt; d.x -= 170 * d.v * dt;
     if (d.y > V.y1 + 20) { d.y = V.y0 - 20 - rnd(0, 40); d.x = rnd(V.x0, V.x1 + 200); }
   }
@@ -593,6 +616,7 @@ function render(now) {
   if (wx === 'dusk') { ctx.fillStyle = 'rgba(255,105,40,.2)'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = 'rgba(70,20,90,.14)'; ctx.fillRect(0, 0, W, H); }
   if (wx === 'rain') { ctx.fillStyle = 'rgba(40,62,96,.26)'; ctx.fillRect(0, 0, W, H); }
   if (wx === 'snow') { ctx.fillStyle = 'rgba(235,242,255,.14)'; ctx.fillRect(0, 0, W, H); }
+  if (wx === 'sand') { ctx.fillStyle = 'rgba(200,130,50,.2)'; ctx.fillRect(0, 0, W, H); }
   if (dark()) {
     ctx.fillStyle = wx === 'night' ? 'rgba(8,16,50,.64)' : wx === 'blizzard' ? 'rgba(20,30,62,.55)' : 'rgba(16,24,48,.58)'; ctx.fillRect(0, 0, W, H);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .85 + .15 * Math.sin(now / 400);
@@ -606,11 +630,13 @@ function render(now) {
   air.forEach(p => drawPlane(p, now));
   for (const c of S.clouds) sprite(IMG[c.k], c.x, c.y, 0, 1, dark() ? .35 : .9);
   if (wx === 'fog') drawFog();
+  if (wx === 'sand') drawFog('226,180,112', 'rgba(214,160,86,.22)');
   if (!S.demo) air.filter(p => p.path.length || p.lock).forEach(drawPath);
   air.forEach(p => drawBadges(p, now));
   for (const w of Object.values(S.warned)) sprite(IMG.warning, w.x, w.y - 10, 0, .42 + .04 * Math.sin(now / 90));
   if (wx === 'rain' || wx === 'storm') drawRain();
   if (snowy()) drawSnow(now);
+  if (wx === 'sand') drawSand();
   if (drawing?.last && dp) {
     const q = drawing.last;
     ctx.save(); ctx.globalAlpha = .45; ctx.fillStyle = '#fff';

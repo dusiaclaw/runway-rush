@@ -24,7 +24,7 @@ then open http://localhost:8000.
 
 ## Levels
 
-24 levels on four airports, six levels each. Every airport unlocks when you finish the last level of the one before.
+30 levels on five airports, six levels each. Every airport unlocks when you finish the last level of the one before.
 
 | Airport | Levels | Runways | Weather |
 | --- | --- | --- | --- |
@@ -32,6 +32,7 @@ then open http://localhost:8000.
 | Snowcap Peaks | 7–12 | Red, yellow, blue helipad | Snowfall, clear, night, fog, blizzard |
 | Twin Coast | 13–18 | Red and orange side by side, yellow, blue helipad | Clear, dusk, rain, night, fog, storm |
 | Valley Cross | 19–24 | Red and orange crossing, yellow, blue helipad | Clear, dusk, rain, night, fog, storm |
+| Desert Oasis | 25–30 | Red, orange at its own angle, yellow, blue helipad | Clear, dusk, sandstorm, night |
 
 Within each airport the goal, traffic and speed go up, and express flights get more common. New aircraft arrive along the way: helicopters (level 2), express flights (3), wide-bodies and seaplanes (5), orange jets (13) and orange propeller planes (14). Orange planes land on the orange runway.
 
@@ -71,7 +72,7 @@ To release a new version, change the number in `version.js` and the matching `?v
 | Red jets and red wide-bodies | The long runway, from its red end (top right) |
 | Yellow propeller planes and seaplanes | The short runway, from its yellow end (top) |
 | Blue helicopters | The helipad |
-| Orange jets and propeller planes | The orange runway (Twin Coast and Valley Cross) |
+| Orange jets and propeller planes | The orange runway (Twin Coast, Valley Cross and Desert Oasis) |
 
 - Press on an aircraft and drag to draw its path. Finish on the touchdown point at the coloured end of its runway, roughly in line with the runway. The path locks with a chime.
 - A marker at the edge of the screen shows where the next aircraft will appear.
@@ -93,7 +94,7 @@ To release a new version, change the number in `version.js` and the matching `?v
 | `sw.js`, `manifest.webmanifest` | Offline cache and install details |
 | `icons/` | App icons (`tools/icon.html` is the source, `tools/make_icons.js` renders it) |
 | `js/game.js` | Game logic and drawing |
-| `assets/map*.jpg` | Airport maps: Sunny Isle, Snowcap Peaks, Twin Coast, Valley Cross |
+| `assets/map*.jpg` | Airport maps: Sunny Isle, Snowcap Peaks, Twin Coast, Valley Cross, Desert Oasis |
 | `docs/NEW-MAPS.md` | Nano Banana prompts for more airports |
 | `assets/sprites/` | Aircraft, buildings and effects, cut out with transparency |
 | `assets/src/` | Original generated sprite sheets on magenta backgrounds |

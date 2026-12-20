@@ -1,6 +1,6 @@
 # New airports: Nano Banana prompts
 
-Four airports are in the game: Sunny Isle, Snowcap Peaks, Twin Coast and Valley Cross. To add more: each one needs a new map image, then its runway coordinates are measured and added to `MAPS` in `js/game.js`, and some levels point at it.
+Five airports are in the game: Sunny Isle, Snowcap Peaks, Twin Coast, Valley Cross and Desert Oasis. To add more: each one needs a new map image, then its runway coordinates are measured and added to `MAPS` in `js/game.js`, and some levels point at it.
 
 ## Rules every new map must follow
 
