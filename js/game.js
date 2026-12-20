@@ -5,14 +5,24 @@ const W = 1344, H = 756;
 const $ = id => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage');
 
-// Landing targets, in map pixels (measured from assets/map.jpg).
+/* ---------- maps ---------- */
+// Each map is a 1344×756 image plus its three landing targets, in map pixels.
 // Runways: centre, unit axis pointing in the landing direction, half length,
 // half width and the touchdown point. The helipad is a circle.
-const T = {
-  red:    {kind: 'rw',  cx: 691,  cy: 364, dx: -0.857, dy: 0.516, L: 330, w: 29, tx: 936, ty: 216, col: '#ff5a4a'},
-  yellow: {kind: 'rw',  cx: 402,  cy: 268, dx: 0.503,  dy: 0.864, L: 155, w: 21, tx: 343, ty: 165, col: '#ffc82e'},
-  blue:   {kind: 'pad', cx: 1116, cy: 204, r: 46, tx: 1116, ty: 204, col: '#3aa0ff'},
+// To add an airport: put its image in assets/, measure its targets, add it here
+// and point some levels at it with `map`.
+const MAPS = {
+  sunny: {name: 'Sunny Isle', img: 'assets/map.jpg', T: {
+    red:    {kind: 'rw',  cx: 691,  cy: 364, dx: -0.857, dy: 0.516, L: 330, w: 29, tx: 936, ty: 216},
+    yellow: {kind: 'rw',  cx: 402,  cy: 268, dx: 0.503,  dy: 0.864, L: 155, w: 21, tx: 343, ty: 165},
+    blue:   {kind: 'pad', cx: 1116, cy: 204, r: 46, tx: 1116, ty: 204},
+  }},
 };
+const COL = {red: '#ff5a4a', yellow: '#ffc82e', blue: '#3aa0ff'};
+const CNAME = {red: 'Red', yellow: 'Yellow', blue: 'Blue'};
+const MAPIMG = {}, LIGHTS = {};
+let T = MAPS.sunny.T, MAP = null, mapId = 'sunny';
+
 // Aircraft: colour (which target), speed in map px/s, draw scale, spawn weight.
 const TYPES = {
   jet_red:         {c: 'red',    sp: 45, sc: .5,  w: 30},
@@ -23,8 +33,47 @@ const TYPES = {
 };
 const SPRITES = [...Object.keys(TYPES), 'cloud_s', 'cloud_m', 'cloud_l', 'smoke_1', 'smoke_2', 'smoke_3',
   'ring_warn', 'warning', 'sparkle', 'confetti'];
-const STARS = [20, 40, 60];
-const SPEEDS = {relaxed: .8, normal: 1, fast: 1.25};
+const ALL = Object.keys(TYPES), BASIC = ['jet_red', 'prop_yellow', 'heli_blue'];
+const STARS = [20, 40, 60];           // endless mode: stars at these landing counts
+const EXPRESS_T = 28;                 // seconds an express flight has to land
+const SPEEDS = [1, 2, .5];            // the corner speed button cycles through these
+const SPDMUL = {1: 1, 2: 1.5, .5: .5}; // points and coins earned at each speed
+
+/* ---------- levels ---------- */
+// goal: landings to finish. cap: aircraft in the air at once (grows by up to 2).
+// gap: seconds between arrivals, from the start to the end of the level.
+// sp: speed factor. ex: share of express flights. wx: weather.
+const LEVELS = [
+  {name: 'First Flights', goal: 8,  types: ['jet_red', 'prop_yellow'], cap: 2, gap: [6.5, 5], sp: .9, ex: 0, wx: 'day', tip: 'Red jets land on the long runway, yellow planes on the short one.'},
+  {name: 'Chopper Day',   goal: 12, types: BASIC, cap: 3, gap: [6.5, 4.8], sp: .95,  ex: 0,   wx: 'day',   tip: 'Blue helicopters join in. They land on the helipad, from any side.'},
+  {name: 'Express Mail',  goal: 14, types: BASIC, cap: 3, gap: [6, 4.4],   sp: 1,    ex: .3,  wx: 'day',   tip: 'Planes with a gold ring are express flights. Land them before the ring runs out for 20 bonus coins.'},
+  {name: 'Golden Hour',   goal: 16, types: BASIC, cap: 3, gap: [5.8, 4],   sp: 1,    ex: .2,  wx: 'dusk',  tip: 'Traffic picks up as the sun goes down.'},
+  {name: 'Heavy Metal',   goal: 18, types: ALL,   cap: 3, gap: [5.6, 3.8], sp: 1,    ex: .2,  wx: 'day',   tip: 'Big red wide-bodies and yellow seaplanes arrive. Wide-bodies need extra room.'},
+  {name: 'Rain Check',    goal: 20, types: ALL,   cap: 4, gap: [5.4, 3.6], sp: 1.05, ex: .2,  wx: 'rain',  tip: 'Rain makes the island harder to read. Watch the arrival markers.'},
+  {name: 'Night Shift',   goal: 20, types: ALL,   cap: 4, gap: [5.2, 3.5], sp: 1.05, ex: .25, wx: 'night', tip: 'Only the runway lights are on. Follow the planes by their navigation lights.'},
+  {name: 'Pea Soup',      goal: 22, types: ALL,   cap: 4, gap: [5.2, 3.4], sp: 1.05, ex: .25, wx: 'fog',   tip: 'Fog banks drift across the island and hide the planes inside them.'},
+  {name: 'Rush Hour',     goal: 28, types: ALL,   cap: 5, gap: [4.4, 2.8], sp: 1.1,  ex: .25, wx: 'dusk',  tip: 'Everyone wants to land at once.'},
+  {name: 'Thunder Night', goal: 26, types: ALL,   cap: 5, gap: [4.6, 3],   sp: 1.1,  ex: .3,  wx: 'storm', tip: 'Rain, darkness and lightning. Keep calm and keep them apart.'},
+  {name: 'Fog Express',   goal: 28, types: ALL,   cap: 5, gap: [4.4, 2.8], sp: 1.15, ex: .4,  wx: 'fog',   tip: 'Lots of express flights, hidden in the fog.'},
+  {name: 'Grand Finale',  goal: 36, types: ALL,   cap: 5, gap: [4, 2.5],   sp: 1.2,  ex: .3,  wx: 'storm', tip: 'The busiest day Sunny Isle has ever seen.'},
+].map(l => ({map: 'sunny', ...l, s2: Math.round(l.goal * 1.4) * 10, s3: Math.round(l.goal * 2.2) * 10}));
+const WXNAME = {day: 'Clear skies', dusk: 'Dusk', rain: 'Rain', night: 'Night', fog: 'Fog', storm: 'Thunderstorm'};
+const ENDLESS_WX = ['day', 'dusk', 'rain', 'night', 'fog', 'storm'];
+
+/* ---------- shop ---------- */
+const ITEMS = {
+  auto:   {name: 'Autopilot',    price: 60, col: '#7b61ff', desc: 'Pick a colour: for 20 seconds every plane of that colour flies itself to its runway.'},
+  shield: {name: 'Auto-avoid',   price: 90, col: '#3aa0ff', desc: 'Works by itself: when two planes are about to collide, it steers them apart. Used up once it saves you.'},
+  freeze: {name: 'Time freeze',  price: 40, col: '#20b3d6', desc: 'Stops all traffic for 6 seconds so you can draw paths in peace.'},
+  coin2:  {name: 'Double coins', price: 50, col: '#f0a400', desc: 'Every landing pays double coins for 30 seconds.'},
+};
+const ICON = {
+  auto: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 4.5 20.5 12 16.6l7.5 3.9z" fill="currentColor"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5.2v6c0 5 3.4 9.3 8 10.8 4.6-1.5 8-5.8 8-10.8v-6z" fill="currentColor"/></svg>',
+  freeze: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6M9 4.3l3 2 3-2M9 19.7l3-2 3 2"/></svg>',
+  coin2: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M6.8 9l3.6 6M10.4 9l-3.6 6M13.2 10.4c.3-1 1.1-1.5 2-1.5 1.1 0 1.8.7 1.8 1.6 0 1.6-2.8 2.5-3.8 4.5h4"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10.5" rx="2.5" fill="currentColor"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>',
+};
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -34,30 +83,60 @@ const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 const lerpA = (a, b, k) => a + wrapA(b - a) * k;
 const turnTo = (a, b, max) => a + clamp(wrapA(b - a), -max, max);
 const starCount = n => STARS.filter(s => n >= s).length;
+const spdLabel = s => s === .5 ? '½×' : s + '×';
 
-/* ---------- saved settings and records ---------- */
+/* ---------- saved settings, records and progress ---------- */
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
-const settings = Object.assign({sound: true, vibrate: true, speed: 'normal', full: true}, store.get('runwayRush.settings', {}));
+const settings = Object.assign({sound: true, vibrate: true, full: true, spd: 1}, store.get('runwayRush.settings', {}));
+if (!SPEEDS.includes(settings.spd)) settings.spd = 1;
 const blankRec = () => ({best: 0, mostLanded: 0, bestCombo: 0, total: 0, games: 0, stars: 0, top: []});
 const rec = Object.assign(blankRec(), store.get('runwayRush.records', {}));
 { const old = store.get('runwayRush.best', 0); if (old > rec.best) rec.best = old; }
+// New players start with some coins and two bonuses to try.
+const blankProg = () => ({coins: 100, earned: 0, unlocked: 1, stars: [], cleared: [], inv: {auto: 0, shield: 1, freeze: 1, coin2: 0}});
+const prog = Object.assign(blankProg(), store.get('runwayRush.progress', {}));
+prog.inv = Object.assign(blankProg().inv, prog.inv);
+const saveProg = () => store.set('runwayRush.progress', prog);
 
 const IMG = {}, SH = {};
-let MAP, S = null, fx = [], drawing = null, shake = 0, ac = null, scale = 1, dpr = 1, uiT = 0, ox = 0, oy = 0;
+let S = null, fx = [], drawing = null, shake = 0, ac = null, scale = 1, dpr = 1, uiT = 0, ox = 0, oy = 0;
 // The part of the map that is on screen (the map is cropped to fill the screen without bars).
 const V = {x0: 0, y0: 0, x1: W, y1: H};
+// Weather particles, in map pixels.
+const FOG = Array.from({length: 7}, () => ({x: rnd(0, W), y: rnd(0, H), r: rnd(170, 270), v: rnd(6, 14)}));
+const RAIN = Array.from({length: 170}, () => ({x: rnd(0, W + 200), y: rnd(0, H), v: rnd(.8, 1.2)}));
 
-function fresh(st) {
+function useMap(lv) {
+  mapId = LEVELS[lv]?.map || 'sunny';
+  T = MAPS[mapId].T; MAP = MAPIMG[mapId];
+}
+function fresh(st, lv = -1) {
+  useMap(lv);
+  const L = LEVELS[lv];
   return {
-    st, demo: st === 'menu', t: 0, planes: [], marks: [], landed: 0, score: 0, combo: 1, maxCombo: 1, lastLand: -99,
-    spawnT: st === 'menu' ? .3 : 1, warned: {}, id: 0,
+    st, demo: st === 'menu', lv, t: 0, planes: [], marks: [], landed: 0, score: 0, coins: 0, combo: 1, maxCombo: 1, lastLand: -99,
+    spawnT: st === 'menu' ? .3 : 1.2, warned: {}, id: 0, spd: st === 'menu' ? 1 : settings.spd, wx: L ? L.wx : 'day', stage: 1,
+    freeze: 0, coin2: 0, auto: {}, flash: 0, boltT: rnd(4, 9),
     clouds: [{x: 160, y: 90, k: 'cloud_l', v: 7}, {x: 820, y: 520, k: 'cloud_m', v: 9}, {x: 560, y: 10, k: 'cloud_s', v: 11}],
   };
 }
 const radius = p => IMG[p.k].width * TYPES[p.k].sc * .36;
+const level = () => LEVELS[S.lv];
+const dark = () => S.wx === 'night' || S.wx === 'storm';
+
+// How hard things are right now.
+function diff() {
+  if (S.demo) return {types: BASIC, cap: 3, gap: rnd(2.5, 4), sp: 1, ex: 0};
+  const L = level(), n = S.landed;
+  if (L) {
+    const k = Math.min(1, n / L.goal);
+    return {types: L.types, cap: L.cap + Math.min(2, Math.floor(n / 8)), gap: L.gap[0] + (L.gap[1] - L.gap[0]) * k, sp: L.sp, ex: L.ex};
+  }
+  return {types: n < 6 ? BASIC : ALL, cap: 3 + Math.floor(n / 6), gap: Math.max(2.4, 6.5 - n * .12), sp: 1 + Math.min(.3, n * .006), ex: n < 4 ? 0 : .2};
+}
 
 /* ---------- sound and vibration ---------- */
 function audio() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume?.(); } catch (e) {} }
@@ -72,10 +151,11 @@ function tone(f, d, type = 'sine', v = .05, f2) {
   } catch (e) {}
 }
 const buzz = ms => { if (settings.vibrate && !S?.demo) try { navigator.vibrate?.(ms); } catch (e) {} };
+const say = (txt, col, big) => fx.push({k: 'text', x: (V.x0 + V.x1) / 2, y: (V.y0 + V.y1) / 2 - (big ? 0 : 60), txt, t: 0, life: big ? 2.4 : 1.8, big, col});
 
 /* ---------- game rules ---------- */
-function queueSpawn() {
-  const keys = Object.keys(TYPES), tot = keys.reduce((s, k) => s + TYPES[k].w, 0);
+function queueSpawn(D) {
+  const keys = D.types, tot = keys.reduce((s, k) => s + TYPES[k].w, 0);
   let r = Math.random() * tot, k = keys[0];
   for (const q of keys) { r -= TYPES[q].w; if (r <= 0) { k = q; break; } }
   for (let i = 0; i < 12; i++) {
@@ -83,16 +163,17 @@ function queueSpawn() {
     const [x, y] = side === 0 ? [rnd(V.x0 + 120, V.x1 - 120), V.y0 - 50] : side === 1 ? [V.x1 + 50, rnd(V.y0 + 90, V.y1 - 90)]
       : side === 2 ? [rnd(V.x0 + 120, V.x1 - 120), V.y1 + 50] : [V.x0 - 50, rnd(V.y0 + 90, V.y1 - 90)];
     if ([...S.planes, ...S.marks].some(p => Math.hypot(p.x - x, p.y - y) < 240)) continue;
-    S.marks.push({x, y, k, a: angTo(x, y, rnd(V.x0 + 280, V.x1 - 280), rnd(V.y0 + 150, V.y1 - 150)), t: S.demo ? .01 : 2.2});
+    S.marks.push({x, y, k, ex: Math.random() < D.ex, a: angTo(x, y, rnd(V.x0 + 280, V.x1 - 280), rnd(V.y0 + 150, V.y1 - 150)), t: S.demo ? .01 : 2.2});
     return;
   }
 }
 
-// Menu demo: give an aircraft a smooth path to its own runway.
+// Menu demo and Autopilot: give an aircraft a smooth path to its own runway.
 function autoPath(p) {
   const tg = T[TYPES[p.k].c];
   const ax = tg.kind === 'rw' ? tg.tx - tg.dx * 170 : tg.cx, ay = tg.kind === 'rw' ? tg.ty - tg.dy * 170 : tg.cy;
   const cx = p.x + Math.sin(p.a) * 220, cy = p.y - Math.cos(p.a) * 220;
+  p.path = [];
   for (let i = 1; i <= 28; i++) {
     const s = i / 28, u = 1 - s;
     p.path.push({x: u * u * p.x + 2 * u * s * cx + s * s * ax, y: u * u * p.y + 2 * u * s * cy + s * s * ay});
@@ -101,21 +182,39 @@ function autoPath(p) {
   p.lock = true;
 }
 
+function earn(c) { S.coins += c; prog.coins += c; prog.earned += c; saveProg(); }
+
 function land(p) {
   p.st = 'land'; p.lt = 0; p.lock = false; p.path = [];
-  if (S.demo) return;
+  // only landings during play count (not the menu demo, nor planes still landing after the goal)
+  if (S.demo || S.st !== 'play') return;
   S.landed++;
   S.combo = S.t - S.lastLand < 8 ? S.combo + 1 : 1;
   S.maxCombo = Math.max(S.maxCombo, S.combo);
   S.lastLand = S.t;
-  const pts = 10 * S.combo;
-  S.score += pts;
-  const word = S.combo >= 5 ? 'Amazing!' : S.combo >= 3 ? 'Combo!' : pick(['Smooth!', 'Nice!', 'Touchdown!']);
+  const m = SPDMUL[S.spd], ex = p.ex > 0;
+  const pts = Math.round((10 * S.combo + (ex ? 25 : 0)) * m);
+  const coins = Math.max(1, Math.round((3 + (ex ? 20 : 0)) * m * (S.coin2 > 0 ? 2 : 1)));
+  S.score += pts; earn(coins);
+  const word = ex ? 'Express!' : S.combo >= 5 ? 'Amazing!' : S.combo >= 3 ? 'Combo!' : pick(['Smooth!', 'Nice!', 'Touchdown!']);
   fx.push({k: 'text', x: p.x, y: p.y - 44, txt: `+${pts} ${word}`, t: 0, life: 1.6});
+  fx.push({k: 'coin', x: p.x, y: p.y - 4, txt: `+${coins}`, t: 0, life: 1.6});
   fx.push({k: 'sparkle', x: p.x, y: p.y, t: 0, life: .7});
-  if (S.combo >= 3) fx.push({k: 'confetti', x: p.x, y: p.y, t: 0, life: 1.3});
-  if (STARS.includes(S.landed)) fx.push({k: 'text', x: (V.x0 + V.x1) / 2, y: (V.y0 + V.y1) / 2, txt: `Star ${STARS.indexOf(S.landed) + 1} earned!`, t: 0, life: 2.2, big: 1});
-  tone(660, .14); setTimeout(() => tone(990, .22), 110); buzz(20);
+  if (S.combo >= 3 || ex) fx.push({k: 'confetti', x: p.x, y: p.y, t: 0, life: 1.3});
+  tone(660, .14); setTimeout(() => tone(ex ? 1320 : 990, .22), 110); buzz(20);
+  const L = level();
+  if (L) {
+    if (S.landed >= L.goal) {
+      S.st = 'done'; drawing = null;
+      say('Level complete!', '#59b84a', 1);
+      tone(784, .2); setTimeout(() => tone(1047, .35), 180);
+      const run = S; setTimeout(() => { if (S === run) finishLevel(); }, 1500);
+    }
+  } else {
+    if (STARS.includes(S.landed)) say(`Star ${STARS.indexOf(S.landed) + 1} earned!`, '#59b84a', 1);
+    const stg = Math.floor(S.landed / 10) + 1;
+    if (stg !== S.stage) { S.stage = stg; S.wx = ENDLESS_WX[(stg - 1) % ENDLESS_WX.length]; say(`Stage ${stg}: ${WXNAME[S.wx]}`, '#3aa0ff'); }
+  }
 }
 
 function crash(a, b) {
@@ -124,46 +223,92 @@ function crash(a, b) {
   fx.push({k: 'boom', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, t: 0, life: 1.6});
   shake = .6;
   tone(180, .8, 'sawtooth', .08, 40); buzz([120, 60, 220]);
-  const newBest = saveRun();
-  setTimeout(() => showOver(newBest), 1300);
+  const newBest = saveRun(), run = S;
+  setTimeout(() => { if (S === run) showOver(newBest); }, 1300);
+}
+
+// Auto-avoid: spend one shield to steer two planes apart.
+function avoid(a, b) {
+  prog.inv.shield--; saveProg();
+  for (const [p, o] of [[a, b], [b, a]]) {
+    p.ghost = 3;
+    if (!p.lock) { p.path = []; p.avoid = angTo(o.x, o.y, p.x, p.y); if (drawing?.id === p.id) drawing = null; }
+  }
+  fx.push({k: 'text', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 50, txt: 'Auto-avoid!', t: 0, life: 1.6, col: ITEMS.shield.col});
+  tone(1200, .12, 'triangle', .05, 600); buzz(40);
 }
 
 function saveRun() {
-  const newBest = S.score > rec.best && S.score > 0;
+  const endless = S.lv < 0, newBest = endless && S.score > rec.best && S.score > 0;
   rec.games++; rec.total += S.landed;
-  rec.best = Math.max(rec.best, S.score);
-  rec.mostLanded = Math.max(rec.mostLanded, S.landed);
   rec.bestCombo = Math.max(rec.bestCombo, S.landed ? S.maxCombo : 0);
-  rec.stars = Math.max(rec.stars, starCount(S.landed));
-  const d = new Date();
-  rec.top.push({s: S.score, l: S.landed, d: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`});
-  rec.top.sort((x, y) => y.s - x.s || y.l - x.l);
-  rec.top = rec.top.slice(0, 5);
+  if (endless) {
+    rec.best = Math.max(rec.best, S.score);
+    rec.mostLanded = Math.max(rec.mostLanded, S.landed);
+    rec.stars = Math.max(rec.stars, starCount(S.landed));
+    const d = new Date();
+    rec.top.push({s: S.score, l: S.landed, d: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`});
+    rec.top.sort((x, y) => y.s - x.s || y.l - x.l);
+    rec.top = rec.top.slice(0, 5);
+  }
   store.set('runwayRush.records', rec);
   return newBest;
 }
 
+function finishLevel() {
+  const i = S.lv, L = LEVELS[i];
+  const st = 1 + (S.score >= L.s2) + (S.score >= L.s3), first = !prog.cleared[i];
+  const fromLandings = S.coins, reward = 15 + 10 * st + (first ? 50 : 0);
+  earn(reward);
+  prog.cleared[i] = true;
+  prog.stars[i] = Math.max(prog.stars[i] || 0, st);
+  prog.unlocked = Math.max(prog.unlocked, Math.min(LEVELS.length, i + 2));
+  saveProg(); saveRun();
+  $('dt').textContent = `Level ${i + 1} complete!`;
+  $('dstars').innerHTML = starsHtml(st);
+  $('ds').innerHTML = `Score <b>${S.score}</b> · <i class="coin"></i> <b>+${S.coins}</b> coins` +
+    `<small>${fromLandings} from landings, ${reward} level reward${first ? ' with first-time bonus' : ''}</small>` +
+    (st < 3 ? `<small>Next star at ${st === 1 ? L.s2 : L.s3} points</small>` : '');
+  $('dnext').textContent = i + 1 < LEVELS.length ? 'Next level' : 'Play endless';
+  panel('done');
+}
+
 function update(dt) {
   S.t += dt;
+  const live = S.demo || S.st === 'play', fz = S.freeze > 0, D = diff();
+  if (fz) S.freeze = Math.max(0, S.freeze - dt);
+  if (S.coin2 > 0) S.coin2 = Math.max(0, S.coin2 - dt);
+  for (const c in S.auto) if ((S.auto[c] -= dt) <= 0) delete S.auto[c];
+  if (S.wx === 'storm' && !S.demo && (S.boltT -= dt) <= 0) {
+    S.flash = 1; S.boltT = rnd(5, 11);
+    setTimeout(() => tone(70, 1.4, 'sawtooth', .04, 30), 250);
+  }
+
   const flying = S.planes.filter(p => p.st === 'air').length;
-  S.spawnT -= dt;
-  if (!flying && !S.marks.length && S.spawnT > 1) S.spawnT = 1;
-  if (S.spawnT <= 0) {
-    const cap = S.demo ? 3 : 3 + Math.floor(S.landed / 6);
-    if (flying + S.marks.length < cap) queueSpawn();
-    S.spawnT = S.demo ? rnd(2.5, 4) : Math.max(2.4, 6.5 - S.landed * .12) * rnd(.8, 1.2);
+  if (live && !fz) {
+    S.spawnT -= dt;
+    if (!flying && !S.marks.length && S.spawnT > 1) S.spawnT = 1;
+    if (S.spawnT <= 0) {
+      if (flying + S.marks.length < D.cap) queueSpawn(D);
+      S.spawnT = S.demo ? D.gap : D.gap * rnd(.8, 1.2);
+    }
+    for (const m of S.marks) if ((m.t -= dt) <= 0) {
+      S.planes.push({id: ++S.id, k: m.k, x: m.x, y: m.y, a: m.a, path: [], lock: false, st: 'air', alt: 1, lt: 0, in: false, al: 1,
+        ex: m.ex ? EXPRESS_T : 0, exMax: EXPRESS_T, fast: m.ex ? 1.12 : 1, ghost: 0});
+      tone(m.ex ? 1175 : 880, .08, 'triangle', .03);
+    }
+    S.marks = S.marks.filter(m => m.t > 0);
   }
-  for (const m of S.marks) if ((m.t -= dt) <= 0) {
-    S.planes.push({id: ++S.id, k: m.k, x: m.x, y: m.y, a: m.a, path: [], lock: false, st: 'air', alt: 1, lt: 0, in: false, al: 1});
-    tone(880, .08, 'triangle', .03);
-  }
-  S.marks = S.marks.filter(m => m.t > 0);
 
   for (const p of S.planes) {
     const ty = TYPES[p.k];
     if (p.st === 'air') {
-      if (S.demo && !p.lock && p.x > V.x0 + 60 && p.x < V.x1 - 60 && p.y > V.y0 + 60 && p.y < V.y1 - 60) autoPath(p);
-      let rem = ty.sp * dt;
+      if (fz) continue;
+      if (p.ghost > 0) p.ghost = Math.max(0, p.ghost - dt);
+      if (p.ex > 0 && (p.ex -= dt) <= 0) { p.ex = 0; fx.push({k: 'text', x: p.x, y: p.y - 44, txt: 'Express missed', t: 0, life: 1.4, col: '#8a94a6'}); }
+      const auto = S.demo || S.auto[ty.c] > 0;
+      if (auto && !p.lock && drawing?.id !== p.id && p.x > V.x0 + 60 && p.x < V.x1 - 60 && p.y > V.y0 + 60 && p.y < V.y1 - 60) { autoPath(p); p.ap = true; }
+      let rem = ty.sp * D.sp * p.fast * dt;
       // drop path points just behind the aircraft so it never loops back
       while (p.path.length > 1) {
         const q = p.path[0], vx = q.x - p.x, vy = q.y - p.y;
@@ -178,6 +323,7 @@ function update(dt) {
         if (p.path.length) p.a = lerpA(p.a, angTo(p.x, p.y, p.path[0].x, p.path[0].y), Math.min(1, dt * 8));
         else if (p.lock) land(p);
       } else {
+        if (p.ghost > 0 && p.avoid != null) p.a = turnTo(p.a, p.avoid, 2.5 * dt); else p.avoid = null;
         p.x += Math.sin(p.a) * rem; p.y -= Math.cos(p.a) * rem;
         const m = 30, inside = p.x > V.x0 + m && p.x < V.x1 - m && p.y > V.y0 + m && p.y < V.y1 - m;
         if (inside) p.in = true;
@@ -201,13 +347,17 @@ function update(dt) {
     }
   }
   S.planes = S.planes.filter(p => p.st !== 'gone');
-  if (S.demo) return;
+  if (S.demo || S.st !== 'play') return;
 
   // separation
   const air = S.planes.filter(p => p.st === 'air'), now = {};
   air.forEach(p => p.warn = false);
   for (let i = 0; i < air.length; i++) for (let j = i + 1; j < air.length; j++) {
-    const a = air[i], b = air[j], d = Math.hypot(a.x - b.x, a.y - b.y), rr = radius(a) + radius(b);
+    const a = air[i], b = air[j];
+    // planes flown by the autopilot keep clear of each other
+    if (a.ghost > 0 || b.ghost > 0 || (a.ap && b.ap)) continue;
+    const d = Math.hypot(a.x - b.x, a.y - b.y), rr = radius(a) + radius(b);
+    if (d < rr * 1.25 && prog.inv.shield > 0) { avoid(a, b); continue; }
     if (d < rr * .8) { crash(a, b); return; }
     if (d < rr * 2.1) {
       a.warn = b.warn = true;
@@ -238,11 +388,45 @@ function pill(x, y, txt, size, col) {
   ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = col; ctx.stroke();
   ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x, y + 1);
 }
+function coinDot(x, y, r) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = '#ffc928'; ctx.fill();
+  ctx.lineWidth = r * .28; ctx.strokeStyle = '#e09400'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(x - r * .25, y - r * .25, r * .3, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fill();
+}
+
+// Runway and helipad lights for dark weather, drawn once per map.
+function glow(g, x, y, rgb, r) {
+  const gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(.35, `rgba(${rgb},.55)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+}
+function lightsFor(id) {
+  if (LIGHTS[id]) return LIGHTS[id];
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), TT = MAPS[id].T;
+  for (const k in TT) {
+    const tg = TT[k];
+    if (tg.kind === 'rw') {
+      const nx = -tg.dy, ny = tg.dx;
+      for (let s = -tg.L; s <= tg.L + 1; s += 26) for (const side of [-1, 1])
+        glow(g, tg.cx + tg.dx * s + nx * side * (tg.w + 4), tg.cy + tg.dy * s + ny * side * (tg.w + 4), '255,226,150', 9);
+      for (let u = -tg.w; u <= tg.w; u += 9) {
+        glow(g, tg.cx - tg.dx * (tg.L + 4) + nx * u, tg.cy - tg.dy * (tg.L + 4) + ny * u, '120,255,140', 8);
+        glow(g, tg.cx + tg.dx * (tg.L + 4) + nx * u, tg.cy + tg.dy * (tg.L + 4) + ny * u, '255,90,80', 8);
+      }
+      glow(g, tg.tx, tg.ty, '255,255,255', 30);
+    } else {
+      for (let i = 0; i < 14; i++) glow(g, tg.cx + Math.cos(i / 14 * 6.283) * (tg.r + 6), tg.cy + Math.sin(i / 14 * 6.283) * (tg.r + 6), '110,190,255', 9);
+      glow(g, tg.cx, tg.cy, '200,230,255', 40);
+    }
+  }
+  return LIGHTS[id] = c;
+}
 
 function drawTarget(c, now) {
-  const tg = T[c], pulse = .22 + .14 * Math.sin(now / 160);
+  const tg = T[c], col = COL[c], pulse = .22 + .14 * Math.sin(now / 160);
   ctx.save();
-  ctx.fillStyle = tg.col; ctx.strokeStyle = tg.col; ctx.lineWidth = 5;
+  ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 5;
   if (tg.kind === 'rw') {
     ctx.translate(tg.cx, tg.cy); ctx.rotate(Math.atan2(tg.dy, tg.dx));
     ctx.globalAlpha = pulse; ctx.fillRect(-tg.L - 6, -tg.w - 6, 2 * tg.L + 12, 2 * tg.w + 12);
@@ -258,7 +442,7 @@ function drawTarget(c, now) {
 }
 
 function drawPath(p) {
-  const col = T[TYPES[p.k].c].col, pts = [{x: p.x, y: p.y}, ...p.path];
+  const col = COL[TYPES[p.k].c], pts = [{x: p.x, y: p.y}, ...p.path];
   // dots are placed from the end of the path backwards, so they stay put on the ground
   let carry = 0;
   for (let i = pts.length - 1; i > 0; i--) {
@@ -283,28 +467,90 @@ function drawPath(p) {
 
 function drawPlane(p, now) {
   const ty = TYPES[p.k], img = IMG[p.k], sc = ty.sc * (.8 + .2 * p.alt), off = 3 + 16 * p.alt;
-  sprite(SH[p.k], p.x + off, p.y + off, p.a, sc, .22 * p.al);
-  sprite(img, p.x, p.y, p.a, sc, p.al);
+  const al = p.al * (p.ghost > 0 ? .55 + .25 * Math.sin(now / 70) : 1);
+  sprite(SH[p.k], p.x + off, p.y + off, p.a, sc, (dark() ? .12 : .22) * p.al);
+  sprite(img, p.x, p.y, p.a, sc, al);
+  if (dark() && p.st === 'air') {
+    // navigation lights: red on the left wingtip, green on the right, white strobe on the tail
+    const r = radius(p) * 1.05, c = Math.cos(p.a), s = Math.sin(p.a);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    glow(ctx, p.x - c * r, p.y - s * r, '255,70,60', 8);
+    glow(ctx, p.x + c * r, p.y + s * r, '80,255,110', 8);
+    if (Math.sin(now / 140 + p.id) > .7) glow(ctx, p.x - s * r * .9, p.y + c * r * .9, '255,255,255', 12);
+    ctx.restore();
+  }
+}
+// Rings and badges drawn above fog, so the player can always see them.
+function drawBadges(p, now) {
   if (p.warn) {
     const r = radius(p) * 2.3;
     sprite(IMG.ring_warn, p.x, p.y, now / 900, r / IMG.ring_warn.width * 2 * (1 + .05 * Math.sin(now / 90)));
   }
+  if (p.ex > 0) {
+    const r = radius(p) * 1.75, late = p.ex < 8;
+    ctx.save(); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p.ex / p.exMax);
+    ctx.lineWidth = 4.5; ctx.strokeStyle = late && Math.sin(now / 90) > 0 ? '#ff5a4a' : '#ffb400'; ctx.stroke();
+    ctx.restore();
+    coinDot(p.x + r * .72, p.y - r * .72, 8);
+  }
+  if (p.ghost > 0) {
+    ctx.save(); ctx.globalAlpha = Math.min(1, p.ghost);
+    ctx.beginPath(); ctx.arc(p.x, p.y, radius(p) * 1.55, 0, 7);
+    ctx.fillStyle = 'rgba(58,160,255,.16)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(58,160,255,.85)'; ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawFog() {
+  for (const f of FOG) {
+    const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
+    g.addColorStop(0, 'rgba(236,241,246,.94)'); g.addColorStop(.55, 'rgba(236,241,246,.75)'); g.addColorStop(1, 'rgba(236,241,246,0)');
+    ctx.fillStyle = g; ctx.fillRect(f.x - f.r, f.y - f.r, f.r * 2, f.r * 2);
+  }
+  ctx.fillStyle = 'rgba(232,238,244,.2)'; ctx.fillRect(0, 0, W, H);
+}
+function drawRain() {
+  ctx.save(); ctx.strokeStyle = 'rgba(225,238,255,.5)'; ctx.lineWidth = 1.6; ctx.beginPath();
+  for (const d of RAIN) { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - 5, d.y + 18); }
+  ctx.stroke(); ctx.restore();
+}
+function stepWeather(dt) {
+  for (const f of FOG) { f.x += f.v * dt; if (f.x - f.r > W) { f.x = -f.r; f.y = rnd(0, H); } }
+  for (const d of RAIN) {
+    d.y += 640 * d.v * dt; d.x -= 170 * d.v * dt;
+    if (d.y > V.y1 + 20) { d.y = V.y0 - 20 - rnd(0, 40); d.x = rnd(V.x0, V.x1 + 200); }
+  }
+  S.flash = Math.max(0, S.flash - dt * 2.5);
 }
 
 function render(now) {
   const sx = shake > 0 ? rnd(-1, 1) * shake * 14 : 0, sy = shake > 0 ? rnd(-1, 1) * shake * 14 : 0;
-  const k = scale * dpr;
+  const k = scale * dpr, wx = S.wx;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#7cc95a'; ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(k, 0, 0, k, (ox + sx * scale) * dpr, (oy + sy * scale) * dpr);
   ctx.drawImage(MAP, 0, 0, W, H);
+  // weather tint over the ground
+  if (wx === 'dusk') { ctx.fillStyle = 'rgba(255,105,40,.2)'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = 'rgba(70,20,90,.14)'; ctx.fillRect(0, 0, W, H); }
+  if (wx === 'rain') { ctx.fillStyle = 'rgba(40,62,96,.26)'; ctx.fillRect(0, 0, W, H); }
+  if (dark()) {
+    ctx.fillStyle = wx === 'night' ? 'rgba(8,16,50,.64)' : 'rgba(16,24,48,.58)'; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .85 + .15 * Math.sin(now / 400);
+    ctx.drawImage(lightsFor(mapId), 0, 0); ctx.restore();
+  }
   const dp = drawing && S.planes.find(p => p.id === drawing.id);
   if (dp) drawTarget(TYPES[dp.k].c, now);
-  for (const c of S.clouds) sprite(SH[c.k], c.x + 90, c.y + 110, 0, 1, .1);
+  for (const c of S.clouds) sprite(SH[c.k], c.x + 90, c.y + 110, 0, 1, dark() ? .05 : .1);
   S.planes.filter(p => p.st === 'land').forEach(p => drawPlane(p, now));
-  S.planes.filter(p => p.st === 'air' && (p.path.length || p.lock) && !S.demo).forEach(drawPath);
-  S.planes.filter(p => p.st === 'air').forEach(p => drawPlane(p, now));
+  const air = S.planes.filter(p => p.st === 'air');
+  air.forEach(p => drawPlane(p, now));
+  for (const c of S.clouds) sprite(IMG[c.k], c.x, c.y, 0, 1, dark() ? .35 : .9);
+  if (wx === 'fog') drawFog();
+  if (!S.demo) air.filter(p => p.path.length || p.lock).forEach(drawPath);
+  air.forEach(p => drawBadges(p, now));
   for (const w of Object.values(S.warned)) sprite(IMG.warning, w.x, w.y - 10, 0, .42 + .04 * Math.sin(now / 90));
-  for (const c of S.clouds) sprite(IMG[c.k], c.x, c.y, 0, 1, .9);
+  if (wx === 'rain' || wx === 'storm') drawRain();
   if (drawing?.last && dp) {
     const q = drawing.last;
     ctx.save(); ctx.globalAlpha = .45; ctx.fillStyle = '#fff';
@@ -312,18 +558,23 @@ function render(now) {
     ctx.globalAlpha = .7; ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(q.x, q.y, 28, 0, 7); ctx.stroke(); ctx.restore();
   }
   for (const m of S.marks) {
-    const x = clamp(m.x, V.x0 + 40, V.x1 - 40), y = clamp(m.y, V.y0 + 40, V.y1 - 40), col = T[TYPES[m.k].c].col, s = 1 + .08 * Math.sin(now / 120);
+    const x = clamp(m.x, V.x0 + 40, V.x1 - 40), y = clamp(m.y, V.y0 + 40, V.y1 - 40), col = COL[TYPES[m.k].c], s = 1 + .08 * Math.sin(now / 120);
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
     ctx.beginPath(); ctx.arc(0, 0, 27, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = col; ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, 0, 33, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (m.t / 2.2)); ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 33, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (m.t / 2.2)); ctx.strokeStyle = m.ex ? '#ffb400' : col; ctx.lineWidth = m.ex ? 5 : 3; ctx.stroke();
     ctx.restore();
     sprite(IMG[m.k], x, y, m.a, 34 / IMG[m.k].height);
+    if (m.ex) coinDot(x + 22, y - 22, 8);
   }
   for (const f of fx) {
     const k = f.t / f.life;
     if (f.k === 'text') {
       ctx.save(); ctx.globalAlpha = k > .75 ? (1 - k) * 4 : 1;
-      pill(f.x, f.y - k * 30, f.txt, f.big ? 34 : 22, f.big ? '#59b84a' : '#ff8a3d'); ctx.restore();
+      pill(f.x, f.y - k * 30, f.txt, f.big ? 34 : 22, f.col || (f.big ? '#59b84a' : '#ff8a3d')); ctx.restore();
+    } else if (f.k === 'coin') {
+      ctx.save(); ctx.globalAlpha = k > .75 ? (1 - k) * 4 : 1;
+      const y = f.y - k * 24;
+      pill(f.x + 10, y, f.txt, 18, '#d48a00'); coinDot(f.x - 22, y, 10); ctx.restore();
     } else if (f.k === 'sparkle') sprite(IMG.sparkle, f.x, f.y, k, .4 + k * .5, 1 - k);
     else if (f.k === 'confetti') sprite(IMG.confetti, f.x, f.y - k * 20, 0, .6 + k * .5, 1 - k * k);
     else if (f.k === 'smoke') sprite(IMG[k < .33 ? 'smoke_1' : k < .66 ? 'smoke_2' : 'smoke_3'], f.x, f.y, 0, .45 + k * .2, 1 - k);
@@ -334,45 +585,71 @@ function render(now) {
       sprite(IMG.confetti, f.x, f.y, 0, 1 + k, 1 - k);
     }
   }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (S.freeze > 0) { ctx.fillStyle = `rgba(160,225,255,${.22 * Math.min(1, S.freeze)})`; ctx.fillRect(0, 0, cv.width, cv.height); }
+  if (S.flash > 0) { ctx.fillStyle = `rgba(235,240,255,${S.flash * .55})`; ctx.fillRect(0, 0, cv.width, cv.height); }
 }
 
 /* ---------- screens ---------- */
-const PANELS = ['menu', 'help', 'settings', 'records', 'paused', 'over', 'bye'];
-let back = 'menu';
+const PANELS = ['menu', 'help', 'levels', 'brief', 'shop', 'settings', 'records', 'paused', 'over', 'done', 'bye'];
+let back = 'menu', shopBack = 'menu', briefLv = 0;
 function panel(id) {
   for (const p of PANELS) $(p).hidden = p !== id;
+  $('autopick').hidden = true;
   stage.dataset.mode = S.st;
+  for (const w of document.querySelectorAll('.wv')) w.textContent = prog.coins;
   if (id === 'settings') renderSettings();
   if (id === 'records') renderRecords();
-  const first = id && $(id).querySelector('button');
+  if (id === 'levels') renderLevels();
+  if (id === 'shop') renderShop();
+  const first = id && $(id).querySelector('button:not(:disabled)');
   if (first && matchMedia('(hover: hover)').matches) first.focus({preventScroll: true});
 }
-function stars(n) { return STARS.map(s => `<span class="${n >= s ? 'on' : ''}">★</span>`).join(''); }
+const starsHtml = (n, of = 3) => Array.from({length: of}, (_, i) => `<span class="${i < n ? 'on' : ''}">★</span>`).join('');
 function hud() {
-  $('landed').textContent = S.landed;
+  const L = level();
+  $('landed').textContent = L ? `${S.landed}/${L.goal}` : S.landed;
   $('combo').textContent = `Combo ×${S.combo} · ${S.score} pts`;
   $('combo').classList.toggle('hot', S.combo >= 3);
-  $('best').textContent = Math.max(rec.best, S.score);
-  $('prog').style.width = Math.min(100, S.landed / STARS[2] * 100) + '%';
-  const st = stars(S.landed);
+  $('coins').textContent = prog.coins;
+  $('lvname').textContent = L ? `${S.lv + 1} · ${L.name}` : `Endless · stage ${S.stage}`;
+  $('prog').style.width = Math.min(100, L ? S.landed / L.goal * 100 : S.landed / STARS[2] * 100) + '%';
+  const st = L ? starsHtml((S.landed >= L.goal) + (S.score >= L.s2) + (S.score >= L.s3)) : starsHtml(starCount(S.landed));
   if ($('stars').innerHTML !== st) $('stars').innerHTML = st;
+  $('spd').textContent = spdLabel(S.spd);
+  $('spd').classList.toggle('on', S.spd !== 1);
+  $('spd').setAttribute('aria-label', `Game speed ${spdLabel(S.spd)}. Tap to change.`);
+  const ef = [];
+  if (S.freeze > 0) ef.push(`Frozen ${Math.ceil(S.freeze)}s`);
+  for (const c in S.auto) ef.push(`${CNAME[c]} autopilot ${Math.ceil(S.auto[c])}s`);
+  if (S.coin2 > 0) ef.push(`Double coins ${Math.ceil(S.coin2)}s`);
+  const et = ef.join(' · ');
+  $('effects').hidden = !et;
+  if ($('effects').textContent !== et) $('effects').textContent = et;
+  renderItems();
 }
 function showOver(newBest) {
+  const L = level();
   $('ot').textContent = newBest ? 'New best score!' : 'Mid-air collision!';
-  $('os').textContent = `You landed ${S.landed} aircraft and scored ${S.score} points.`;
-  $('ostars').innerHTML = stars(S.landed);
+  $('ostars').innerHTML = L ? '' : starsHtml(starCount(S.landed));
+  $('os').innerHTML = (L ? `Level ${S.lv + 1} ended after ${S.landed} of ${L.goal} landings.` : `You landed ${S.landed} aircraft and scored ${S.score} points.`) +
+    (S.coins ? ` You keep the <i class="coin"></i> ${S.coins} coins you earned.` : '');
+  $('again').textContent = L ? 'Retry' : 'Play again';
+  $('omenu').textContent = L ? 'Levels' : 'Main menu';
   panel('over');
 }
 function toMenu() {
   S = fresh('menu'); fx = []; drawing = null;
   panel('menu');
 }
-function newGame() {
+function startLevel(lv) {
   audio();
-  if (rec.games === 0 && !store.get('runwayRush.seenHelp', false)) { back = 'start'; panel('help'); return; }
-  S = fresh('play'); fx = []; drawing = null;
+  S = fresh('play', lv); fx = []; drawing = null;
   panel(null);
   tryLandscape();
+  const L = level();
+  say(L ? `Level ${lv + 1}: ${L.name}` : 'Endless', '#3aa0ff', 1);
+  if (L) { const run = S; setTimeout(() => { if (S === run) say(`Land ${L.goal} aircraft`, '#ff8a3d'); }, 900); }
 }
 function pause(on) {
   if (!S) return;
@@ -380,11 +657,98 @@ function pause(on) {
   else if (!on && S.st === 'pause' && !rotateNeeded()) { S.st = 'play'; panel(null); }
 }
 
+/* levels */
+function renderLevels() {
+  const tiles = LEVELS.map((L, i) => {
+    const open = i < prog.unlocked, st = prog.stars[i] || 0;
+    return `<button class="tile${open ? '' : ' locked'}${prog.cleared[i] ? ' clear' : ''}" data-lv="${i}" ${open ? '' : 'disabled'} aria-label="Level ${i + 1}, ${L.name}${open ? `, ${st} stars` : ', locked'}">
+      <b>${open ? i + 1 : ICON.lock}</b><span>${L.name}</span><em>${WXNAME[L.wx]}</em><i class="stars">${starsHtml(st)}</i></button>`;
+  }).join('');
+  const total = prog.stars.reduce((a, b) => a + (b || 0), 0);
+  $('lvgrid').innerHTML = tiles + `<button class="tile endless" data-lv="-1"><b>∞</b><span>Endless</span><em>Best ${rec.best} pts · ${rec.mostLanded} landed</em></button>`;
+  $('lvstars').textContent = `${total} / ${LEVELS.length * 3}`;
+}
+$('lvgrid').addEventListener('click', e => { const b = e.target.closest('.tile'); if (b && !b.disabled) openBrief(+b.dataset.lv); });
+function openBrief(lv) {
+  briefLv = lv;
+  const L = LEVELS[lv];
+  $('bk').textContent = L ? `Level ${lv + 1} of ${LEVELS.length}` : 'Endless mode';
+  $('bt').textContent = L ? L.name : 'Endless';
+  $('btip').textContent = L ? L.tip : 'Traffic keeps growing and the weather changes every 10 landings. How long can you last?';
+  const cols = [...new Set((L ? L.types : ALL).map(k => TYPES[k].c))];
+  $('bchips').innerHTML = (L ? [WXNAME[L.wx], `Up to ${L.cap + 2} planes at once`, L.ex ? 'Express flights' : '']
+    : ['All weather', 'Stars at 20, 40 and 60 landings']).filter(Boolean).map(t => `<span>${t}</span>`).join('') +
+    cols.map(c => `<span class="dot" style="--c:${COL[c]}">${CNAME[c]}</span>`).join('');
+  $('bgoals').innerHTML = L ? `<div><i class="stars">${starsHtml(1)}</i>Land ${L.goal}</div><div><i class="stars">${starsHtml(2)}</i>${L.s2} pts</div><div><i class="stars">${starsHtml(3)}</i>${L.s3} pts</div>` : '';
+  $('bgoals').hidden = !L;
+  const inv = Object.keys(ITEMS).filter(k => prog.inv[k] > 0);
+  $('binv').innerHTML = inv.length ? '<span>Your bonuses</span>' + inv.map(k => `<span class="mini" style="--c:${ITEMS[k].col}" title="${ITEMS[k].name}">${ICON[k]}${prog.inv[k]}</span>`).join('')
+    : '<span>No bonuses yet. Buy some in the shop.</span>';
+  panel('brief');
+}
+
+/* shop */
+function renderShop() {
+  $('shoplist').innerHTML = Object.entries(ITEMS).map(([k, it]) => `<div class="shopitem">
+    <i class="ico" style="--c:${it.col}">${ICON[k]}</i>
+    <span><b>${it.name}</b><small>${it.desc}</small><em>You have ${prog.inv[k]}</em></span>
+    <button class="btn sm go buy" data-k="${k}" ${prog.coins < it.price ? 'disabled' : ''} aria-label="Buy ${it.name} for ${it.price} coins"><i class="coin"></i>${it.price}</button></div>`).join('');
+}
+$('shoplist').addEventListener('click', e => {
+  const b = e.target.closest('.buy'); if (!b || b.disabled) return;
+  const k = b.dataset.k, it = ITEMS[k];
+  if (prog.coins < it.price) return;
+  prog.coins -= it.price; prog.inv[k]++; saveProg();
+  audio(); tone(988, .08, 'triangle', .04); setTimeout(() => tone(1319, .12, 'triangle', .04), 80);
+  panel('shop');
+  $('shopnote').textContent = `Bought ${it.name}. You now have ${prog.inv[k]}.`;
+});
+function openShop(from) { shopBack = from; $('shopnote').textContent = ''; panel('shop'); }
+
+/* bonuses during play */
+let itemSig = '';
+function renderItems() {
+  const sig = JSON.stringify(prog.inv);
+  if (sig === itemSig) return;
+  itemSig = sig;
+  $('items').innerHTML = Object.entries(ITEMS).map(([k, it]) => {
+    const n = prog.inv[k], label = k === 'shield' ? (n ? `${it.name}, ${n} left, works by itself` : `${it.name}, none left`) : `${it.name}, ${n} left`;
+    return `<button class="item" data-k="${k}" style="--c:${it.col}" ${n ? '' : 'disabled'} aria-label="${label}" title="${it.name}">${ICON[k]}<b>${n}</b>${k === 'shield' && n ? '<em>auto</em>' : ''}</button>`;
+  }).join('');
+}
+$('items').addEventListener('click', e => { const b = e.target.closest('.item'); if (b && !b.disabled) useItem(b.dataset.k); });
+function useItem(k, c) {
+  if (!S || S.st !== 'play' || prog.inv[k] <= 0) return;
+  audio();
+  if (k === 'shield') { say('Auto-avoid is ready. It works by itself.', ITEMS.shield.col); return; }
+  if (k === 'auto' && !c) {
+    const cols = [...new Set(diff().types.map(t => TYPES[t].c))];
+    $('autopick').innerHTML = '<span>Autopilot for</span>' + cols.map(q => `<button data-c="${q}" style="--c:${COL[q]}">${CNAME[q]}</button>`).join('');
+    $('autopick').hidden = !$('autopick').hidden;
+    return;
+  }
+  prog.inv[k]--; saveProg();
+  if (k === 'auto') { S.auto[c] = 20; $('autopick').hidden = true; say(`${CNAME[c]} planes on autopilot`, COL[c]); }
+  if (k === 'freeze') { S.freeze = 6; say('Time freeze!', ITEMS.freeze.col); }
+  if (k === 'coin2') { S.coin2 = 30; say('Double coins!', ITEMS.coin2.col); }
+  tone(880, .1, 'triangle', .05, 1760); buzz(30);
+  hud();
+}
+$('autopick').addEventListener('click', e => { const b = e.target.closest('button'); if (b) useItem('auto', b.dataset.c); });
+
+/* speed */
+$('spd').onclick = () => {
+  if (!S || S.demo) return;
+  S.spd = SPEEDS[(SPEEDS.indexOf(S.spd) + 1) % SPEEDS.length];
+  settings.spd = S.spd; store.set('runwayRush.settings', settings);
+  say(`Speed ${spdLabel(S.spd)} · points and coins ×${SPDMUL[S.spd]}`, '#26324a');
+  hud();
+};
+
 /* settings */
 function renderSettings() {
   for (const k of ['sound', 'vibrate', 'full']) $('set-' + k).setAttribute('aria-pressed', settings[k]);
   $('fullnote').textContent = canFull() ? 'Hides the browser bars so swipes stay in the game' : standalone() ? 'The installed app already runs full screen' : 'Not supported in this browser. Install the app to play full screen';
-  for (const b of document.querySelectorAll('#speed button')) b.setAttribute('aria-pressed', b.dataset.v === settings.speed);
   $('ver').textContent = VERSION;
   renderInstall();
 }
@@ -420,23 +784,25 @@ $('exitgame').onclick = () => {
   setTimeout(() => panel('bye'), 250);
 };
 $('byeback').onclick = () => { exited = false; goFull(); toMenu(); };
-for (const b of document.querySelectorAll('#speed button')) b.onclick = () => { settings.speed = b.dataset.v; saveSettings(); };
 $('reset').onclick = () => { $('reset').hidden = true; $('resetask').hidden = false; };
 $('resetno').onclick = () => { $('reset').hidden = false; $('resetask').hidden = true; };
 $('resetyes').onclick = () => {
   Object.assign(rec, blankRec()); store.set('runwayRush.records', rec); store.set('runwayRush.best', 0);
+  Object.assign(prog, blankProg()); saveProg();
   $('reset').hidden = false; $('resetask').hidden = true; $('resetdone').hidden = false;
   setTimeout(() => $('resetdone').hidden = true, 2500);
 };
 
 /* records */
 function renderRecords() {
-  const tiles = [['Best score', rec.best], ['Most landings', rec.mostLanded], ['Best combo', '×' + rec.bestCombo],
-    ['Stars', `${rec.stars} / 3`], ['Total landings', rec.total], ['Games played', rec.games]];
+  const lvStars = prog.stars.reduce((a, b) => a + (b || 0), 0), cleared = prog.cleared.filter(Boolean).length;
+  const tiles = [['Level stars', `${lvStars} / ${LEVELS.length * 3}`], ['Levels cleared', `${cleared} / ${LEVELS.length}`], ['Coins earned', prog.earned],
+    ['Endless best', rec.best], ['Endless landings', rec.mostLanded], ['Endless stars', `${rec.stars} / 3`],
+    ['Best combo', '×' + rec.bestCombo], ['Total landings', rec.total], ['Games played', rec.games]];
   $('rtiles').innerHTML = tiles.map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
   $('rtop').innerHTML = rec.top.length
     ? rec.top.map((r, i) => `<li><i>${i + 1}</i><b>${r.s} pts</b><span>${r.l} landed</span><em>${r.d}</em></li>`).join('')
-    : '<li class="none">No games yet. Your best five runs will show here.</li>';
+    : '<li class="none">No endless games yet. Your best five runs will show here.</li>';
 }
 
 /* ---------- install and updates ---------- */
@@ -507,6 +873,7 @@ function toMap(e) {
   return {x: (e.clientX - r.left - ox) / scale, y: (e.clientY - r.top - oy) / scale};
 }
 cv.addEventListener('pointerdown', e => {
+  $('autopick').hidden = true;
   if (S.st !== 'play') return;
   audio();
   const q = toMap(e), reach = Math.max(42, 30 / scale);
@@ -517,7 +884,7 @@ cv.addEventListener('pointerdown', e => {
   }
   if (!bestP) return;
   cv.setPointerCapture(e.pointerId);
-  bestP.path = []; bestP.lock = false;
+  bestP.path = []; bestP.lock = false; bestP.ap = false;
   drawing = {id: bestP.id, o: q, last: null};
   tone(1100, .05, 'square', .02);
 });
@@ -550,22 +917,38 @@ cv.addEventListener('pointerup', end);
 cv.addEventListener('pointercancel', end);
 
 const on = (id, f) => $(id).addEventListener('click', f);
-on('newgame', () => { if (started) newGame(); });
+on('newgame', () => {
+  if (!started) return;
+  audio();
+  if (!store.get('runwayRush.seenHelp', false)) { back = 'start'; panel('help'); } else panel('levels');
+});
+on('openshop', () => openShop('menu'));
 on('opensettings', () => { back = 'menu'; panel('settings'); });
 on('openrecords', () => { back = 'menu'; panel('records'); });
 on('openhelp', () => { back = 'menu'; panel('help'); });
-on('helpgo', () => { store.set('runwayRush.seenHelp', true); if (back === 'start') { back = 'menu'; newGame(); } else panel(back); });
+on('helpgo', () => { store.set('runwayRush.seenHelp', true); if (back === 'start') { back = 'menu'; panel('levels'); } else panel(back); });
 for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', () => panel(back));
+on('lvback', () => panel('menu'));
+on('bgo', () => startLevel(briefLv));
+on('bshop', () => openShop('brief'));
+on('bback', () => panel('levels'));
+on('shopback', () => { if (shopBack === 'brief') openBrief(briefLv); else panel(shopBack); });
 on('pause', () => pause(true));
 on('resume', () => pause(false));
-on('restart', () => { S = fresh('play'); fx = []; panel(null); });
+on('restart', () => startLevel(S.lv));
 on('pmenu', toMenu);
 on('psettings', () => { back = 'paused'; panel('settings'); });
-on('again', () => { S = fresh('play'); fx = []; panel(null); });
-on('omenu', toMenu);
+on('again', () => startLevel(S.lv));
+on('oshop', () => openShop('over'));
+on('omenu', () => { const lv = S.lv; toMenu(); if (lv >= 0) panel('levels'); });
+on('dnext', () => openBrief(S.lv + 1 < LEVELS.length ? S.lv + 1 : -1));
+on('dretry', () => startLevel(S.lv));
+on('dshop', () => openShop('done'));
+on('dlevels', () => { toMenu(); panel('levels'); });
 addEventListener('keydown', e => {
   if (!S) return;
   if (e.key === ' ' || e.key === 'p' || e.key === 'P') { if (S.st === 'play' || S.st === 'pause') { e.preventDefault(); pause(S.st === 'play'); } }
+  if (S.st === 'play' && (e.key === 'f' || e.key === 'F')) $('spd').click();
   if (e.key === 'Escape') {
     if (S.st === 'play') pause(true);
     else if (!$('settings').hidden || !$('records').hidden || (!$('help').hidden && back !== 'start')) panel(back);
@@ -597,10 +980,11 @@ window.visualViewport?.addEventListener('resize', resize);
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  const sp = S.demo ? 1 : SPEEDS[settings.speed] || 1;
-  if (S.st === 'play' || S.st === 'menu') update(dt * sp);
+  const sp = S.demo ? 1 : S.spd;
+  if (S.st === 'play' || S.st === 'menu' || S.st === 'done') update(dt * sp);
   if (S.st !== 'pause') {
     for (const c of S.clouds) { c.x += c.v * dt; if (c.x > W + 160) { c.x = -260; c.y = rnd(-20, H - 140); } }
+    stepWeather(dt);
     fx = fx.filter(f => (f.t += dt) < f.life);
     shake = Math.max(0, shake - dt);
   }
@@ -609,24 +993,28 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-if (location.search.includes('debug')) window.__rr = {get S() { return S; }, get view() { return {ox, oy, scale}; }, T, W, H, rec, settings};
+if (location.search.includes('debug')) window.__rr = {get S() { return S; }, get view() { return {ox, oy, scale}; }, get T() { return T; }, W, H, rec, prog, settings, LEVELS, startLevel, panel};
 const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 let started = false;
 function start(saved) {
   if (started) return;
   started = true;
-  if (saved && saved.planes && 'maxCombo' in saved && ['play', 'pause', 'over'].includes(saved.st)) { S = saved; if (S.st === 'play') S.st = 'pause'; }
-  else S = fresh('menu');
+  if (saved && saved.planes && 'coins' in saved && ['play', 'pause', 'over', 'done'].includes(saved.st)) {
+    S = saved; useMap(S.lv);
+    if (S.st === 'play' || S.st === 'done') S.st = 'pause';
+  } else S = fresh('menu');
   window.claude?.hot?.snapshot?.(() => S);
   panel(S.st === 'menu' ? 'menu' : S.st === 'pause' ? 'paused' : null);
   if (S.st === 'over') showOver(false);
   resize(); hud(); requestAnimationFrame(frame);
 }
 $('vermenu').textContent = 'v' + VERSION;
-Promise.all([load('assets/map.jpg').then(i => MAP = i),
+Promise.all([
+  ...Object.entries(MAPS).map(([id, m]) => load(m.img).then(i => { MAPIMG[id] = i; })),
   ...SPRITES.map(n => load(`assets/sprites/${n}.png`).then(i => { IMG[n] = i; SH[n] = silhouette(i); })),
   Promise.race([document.fonts?.load('700 20px Fredoka').catch(() => {}), new Promise(r => setTimeout(r, 1500))])])
   .then(() => {
+    MAP = MAPIMG[mapId];
     $('loading').remove();
     const h = window.claude?.hot;
     if (h?.ready) { h.ready(start); setTimeout(() => start(), 1500); } else start(h?.data);

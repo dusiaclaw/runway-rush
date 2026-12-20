@@ -14,12 +14,53 @@ python3 -m http.server
 
 then open http://localhost:8000.
 
-## Menu, settings and records
+## Menu, levels and shop
 
-- The main menu has **New game**, **Settings**, **Records** and **How to play**, with planes landing by themselves in the background.
-- **Settings:** sound, vibration, game speed (relaxed, normal, fast), the version number, **Check for updates**, **Install app** and resetting records.
-- **Records:** best score, most landings, best combo, stars, total landings, games played, and your top five runs. Everything is saved in the browser.
+- The main menu has **Play**, **Shop** (with your coins), **Settings**, **Records** and **How to play**, with planes landing by themselves in the background.
+- **Play** opens the level map: 12 levels on Sunny Isle plus **Endless**. Each level opens with a briefing (goal, weather, star targets, your bonuses) and has its own Shop button.
+- **Settings:** sound, vibration, full screen, the version number, **Check for updates**, **Install app**, **Exit game** and resetting all progress.
+- **Records:** level stars and levels cleared, coins earned, endless best score, landings and stars, best combo, total landings, games played, and your top five endless runs. Everything is saved in the browser.
 - On a phone held upright, the game asks you to turn it sideways.
+
+## Levels
+
+| # | Level | Goal | Weather | What's new |
+| --- | --- | --- | --- | --- |
+| 1 | First Flights | 8 | Clear | Red jets and yellow planes only |
+| 2 | Chopper Day | 12 | Clear | Blue helicopters |
+| 3 | Express Mail | 14 | Clear | Express flights |
+| 4 | Golden Hour | 16 | Dusk | Busier traffic |
+| 5 | Heavy Metal | 18 | Clear | Wide-bodies and seaplanes |
+| 6 | Rain Check | 20 | Rain | |
+| 7 | Night Shift | 20 | Night | Runway and navigation lights |
+| 8 | Pea Soup | 22 | Fog | Fog banks hide planes |
+| 9 | Rush Hour | 28 | Dusk | Up to 7 planes at once |
+| 10 | Thunder Night | 26 | Storm | Lightning |
+| 11 | Fog Express | 28 | Fog | Many express flights |
+| 12 | Grand Finale | 36 | Storm | Fastest traffic |
+
+- A level is won by landing its goal. One star for finishing, two and three stars for reaching the point targets in the briefing (14 and 22 points per landing needed on average).
+- Finishing a level unlocks the next one. A collision ends the level, but you keep the coins you earned.
+- **Endless** keeps the old open-ended game: traffic grows, the weather changes every 10 landings, stars at 20, 40 and 60 landings.
+- Levels are defined in `LEVELS` in `js/game.js`. All use the Sunny Isle map for now; `docs/NEW-MAPS.md` has Nano Banana prompts for new airports, and `MAPS` is where a new airport goes.
+
+## Coins and bonuses
+
+- Every landing pays 3 coins. **Express flights** (gold ring and coin badge) pay 20 more if they land before the ring runs out, plus 25 extra points.
+- Finishing a level pays 15 coins + 10 per star, plus 50 the first time.
+- New players start with 100 coins, one Auto-avoid and one Time freeze.
+- Bonuses are bought in the **Shop** and used during a level from the buttons in the bottom-left corner:
+
+| Bonus | Price | Effect |
+| --- | --- | --- |
+| Autopilot | 60 | Pick a colour: for 20 s every plane of that colour flies itself to its runway. Planes on autopilot keep clear of each other. |
+| Auto-avoid | 90 | Works by itself: when two planes are about to collide, it steers them apart and makes them pass safely for 3 s. One is used per save. |
+| Time freeze | 40 | Stops all traffic for 6 s while you draw paths. |
+| Double coins | 50 | Landings pay double coins for 30 s. |
+
+## Speed button
+
+The button next to Pause cycles the game speed: **1×**, **2×** and **½×** (key `F`). Faster pays more: points and coins are ×1.5 at 2× and ×0.5 at ½×. The choice is remembered.
 
 ## Install and updates
 
@@ -43,10 +84,8 @@ To release a new version, change the number in `version.js` and the matching `?v
 
 ## Scoring
 
-- Every landing scores 10 points × your combo.
+- Every landing scores 10 points × your combo, plus 25 for an express flight, times the speed bonus.
 - Landing again within 8 seconds raises the combo by one. A near miss resets it to ×1.
-- Stars at 20, 40 and 60 landings. Your best score is saved in the browser.
-- Traffic gets busier as you land more aircraft.
 
 ## Project layout
 
@@ -58,6 +97,7 @@ To release a new version, change the number in `version.js` and the matching `?v
 | `icons/` | App icons (`tools/icon.html` is the source, `tools/make_icons.js` renders it) |
 | `js/game.js` | Game logic and drawing |
 | `assets/map.jpg` | Island airport map |
+| `docs/NEW-MAPS.md` | Nano Banana prompts for more airports |
 | `assets/sprites/` | Aircraft, buildings and effects, cut out with transparency |
 | `assets/src/` | Original generated sprite sheets on magenta backgrounds |
 | `tools/cut_sprites.py` | Cuts a magenta sprite sheet into transparent PNGs |
