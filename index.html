@@ -19,9 +19,9 @@
 :root{color-scheme:light;--ink:#26324a;--dim:#6b7689;--red:#ff5a4a;--redd:#c9392b;--yel:#ffc82e;--blue:#3aa0ff;--org:#ff8a3d;--grass:#7cc95a;--soft:#f1f5f8}
 :root[data-theme]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0}
+html,body{height:100%;margin:0;overscroll-behavior:none;touch-action:none}
 body{background:var(--grass);color:var(--ink);font:600 16px/1.3 Fredoka,system-ui,sans-serif;display:grid;place-items:center;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-#stage{position:relative;--s:1;width:100vw;height:56.25vw;overflow:hidden}
+#stage{position:relative;--s:1;width:100vw;height:100vh;overflow:hidden}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
 .u{font-size:max(11px,calc(var(--s)*22px))}
 button{font:inherit;color:inherit;cursor:pointer;min-height:44px}
@@ -30,17 +30,17 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 /* HUD */
 .hud[hidden],[data-mode=menu] .hud{display:none}
 .pill{position:absolute;display:flex;align-items:center;gap:.4em;background:#fff;border-radius:999px;padding:.25em .9em .25em .3em;box-shadow:0 .15em 0 rgba(0,0,0,.08);pointer-events:none}
-#lp{top:.8em;left:.8em}
+#lp{top:calc(.8em + env(safe-area-inset-top));left:calc(.8em + env(safe-area-inset-left))}
 #lp i{width:2.2em;height:2.2em;border-radius:50%;background:var(--red);display:grid;place-items:center}
 #lp i img{width:1.6em;filter:brightness(0) invert(1)}
 #lp b{font-size:1.7em;line-height:1}
 #lp span,#bp span{color:var(--dim)}
-#combo{position:absolute;top:3.9em;left:.8em;background:var(--org);color:#fff;border-radius:999px;padding:.3em .9em;pointer-events:none;transition:transform .2s}
+#combo{position:absolute;top:calc(3.9em + env(safe-area-inset-top));left:calc(.8em + env(safe-area-inset-left));background:var(--org);color:#fff;border-radius:999px;padding:.3em .9em;pointer-events:none;transition:transform .2s}
 #combo.hot{transform:scale(1.12)}
-#bp{top:.8em;right:calc(1.4em + max(44px,2.5em));padding:.5em 1em}
-#pause{position:absolute;top:.75em;right:.8em;width:2.5em;height:2.5em;min-width:44px;border-radius:50%;border:0;background:#fff;display:grid;place-items:center;box-shadow:0 .15em 0 rgba(0,0,0,.08)}
+#bp{top:calc(.8em + env(safe-area-inset-top));right:calc(1.4em + max(44px,2.5em) + env(safe-area-inset-right));padding:.5em 1em}
+#pause{position:absolute;top:calc(.75em + env(safe-area-inset-top));right:calc(.8em + env(safe-area-inset-right));width:2.5em;height:2.5em;min-width:44px;border-radius:50%;border:0;background:#fff;display:grid;place-items:center;box-shadow:0 .15em 0 rgba(0,0,0,.08)}
 #pause i{display:block;width:.9em;height:1em;border-left:.3em solid var(--ink);border-right:.3em solid var(--ink)}
-#prg{left:50%;bottom:.7em;transform:translateX(-50%);padding:.35em 1em;gap:.7em}
+#prg{left:50%;bottom:calc(.7em + env(safe-area-inset-bottom));transform:translateX(-50%);padding:.35em 1em;gap:.7em}
 #prg .bar{position:relative;width:8em;height:.55em;border-radius:1em;background:#e3e8ee}
 #prog{position:absolute;inset:0 auto 0 0;border-radius:1em;background:#59c94a;width:0}
 .stars span{color:#d5dbe2}.stars span.on{color:var(--yel)}
@@ -71,7 +71,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 /* panels */
 .screen{position:absolute;inset:0;display:grid;place-items:center;background:rgba(18,52,32,.45);padding:.8em}
 .screen[hidden]{display:none}
-.card{background:#fff;border-radius:1.2em;padding:1em 1.4em 1.2em;width:min(30em,100%);max-height:100%;overflow:auto;box-shadow:0 .3em 0 rgba(0,0,0,.12);text-align:center}
+.card{touch-action:pan-y;background:#fff;border-radius:1.2em;padding:1em 1.4em 1.2em;width:min(30em,100%);max-height:100%;overflow:auto;box-shadow:0 .3em 0 rgba(0,0,0,.12);text-align:center}
 .card.wide{width:min(34em,100%);text-align:left}
 .card h2{font-size:1.8em;line-height:1.05;margin:0 0 .3em}
 .card h3{font-size:.95em;color:var(--dim);margin:.9em 0 .4em;font-weight:600}
@@ -169,6 +169,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     <div class="head"><h2>Settings</h2><button class="btn sm" data-back>Back</button></div>
     <div class="set"><span>Sound<small>Chimes, landings and warnings</small></span><button class="sw" id="set-sound" aria-label="Sound"></button></div>
     <div class="set"><span>Vibration<small>Buzz on landings and near misses, on phones that support it</small></span><button class="sw" id="set-vibrate" aria-label="Vibration"></button></div>
+    <div class="set"><span>Full screen<small id="fullnote"></small></span><button class="sw" id="set-full" aria-label="Full screen"></button></div>
     <div class="set"><span>Game speed<small>How fast the planes fly</small></span>
      <div class="seg" id="speed" role="group" aria-label="Game speed"><button data-v="relaxed">Relaxed</button><button data-v="normal">Normal</button><button data-v="fast">Fast</button></div></div>
     <h3>App</h3>
@@ -176,6 +177,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
      <div class="line"><span>Version <b class="ver" id="ver"></b><small id="upnote">Check whether a newer version is out.</small></span>
       <div class="row"><button class="btn sm" id="upcheck">Check for updates</button><button class="btn sm go" id="upgo" hidden>Update now</button></div></div>
      <div class="line"><span>Install<small id="installnote"></small></span><button class="btn sm go" id="install" disabled>Install app</button></div>
+     <div class="line"><span>Exit game<small>Leave full screen and close Runway Rush</small></span><button class="btn sm" id="exitgame">Exit game</button></div>
     </div>
     <h3>Records</h3>
     <div class="row" style="justify-content:flex-start;align-items:center">
@@ -202,6 +204,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
    </div>
   </div>
 
+  <div class="screen" id="bye" hidden>
+   <div class="card">
+    <h2>Thanks for playing!</h2><p>You can close this tab or switch to another app now.</p>
+    <button class="btn go" id="byeback">Back to the game</button>
+   </div>
+  </div>
+
   <div class="screen" id="over" hidden>
    <div class="card">
     <h2 id="ot">Mid-air collision!</h2><div id="ostars" class="stars"></div><p id="os"></p>
@@ -222,7 +231,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 addEventListener('error', () => { const l = document.getElementById('loading'); if (l) { l.innerHTML = '<button class="btn go" onclick="location.reload()">Something went wrong. Tap to reload</button>'; l.style.pointerEvents = 'auto'; } });
 </script>
 <!-- ?v= must match version.js: it stops browsers from mixing a new page with an old cached script. -->
-<script src="version.js?v=1.1.1"></script>
-<script src="js/game.js?v=1.1.1"></script>
+<script src="version.js?v=1.2.0"></script>
+<script src="js/game.js?v=1.2.0"></script>
 </body>
 </html>

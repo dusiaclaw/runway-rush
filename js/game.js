@@ -40,13 +40,15 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
-const settings = Object.assign({sound: true, vibrate: true, speed: 'normal'}, store.get('runwayRush.settings', {}));
+const settings = Object.assign({sound: true, vibrate: true, speed: 'normal', full: true}, store.get('runwayRush.settings', {}));
 const blankRec = () => ({best: 0, mostLanded: 0, bestCombo: 0, total: 0, games: 0, stars: 0, top: []});
 const rec = Object.assign(blankRec(), store.get('runwayRush.records', {}));
 { const old = store.get('runwayRush.best', 0); if (old > rec.best) rec.best = old; }
 
 const IMG = {}, SH = {};
-let MAP, S = null, fx = [], drawing = null, shake = 0, ac = null, scale = 1, dpr = 1, uiT = 0;
+let MAP, S = null, fx = [], drawing = null, shake = 0, ac = null, scale = 1, dpr = 1, uiT = 0, ox = 0, oy = 0;
+// The part of the map that is on screen (the map is cropped to fill the screen without bars).
+const V = {x0: 0, y0: 0, x1: W, y1: H};
 
 function fresh(st) {
   return {
@@ -78,10 +80,10 @@ function queueSpawn() {
   for (const q of keys) { r -= TYPES[q].w; if (r <= 0) { k = q; break; } }
   for (let i = 0; i < 12; i++) {
     const side = Math.floor(Math.random() * 4);
-    const [x, y] = side === 0 ? [rnd(120, W - 120), -50] : side === 1 ? [W + 50, rnd(90, H - 90)]
-      : side === 2 ? [rnd(120, W - 120), H + 50] : [-50, rnd(90, H - 90)];
+    const [x, y] = side === 0 ? [rnd(V.x0 + 120, V.x1 - 120), V.y0 - 50] : side === 1 ? [V.x1 + 50, rnd(V.y0 + 90, V.y1 - 90)]
+      : side === 2 ? [rnd(V.x0 + 120, V.x1 - 120), V.y1 + 50] : [V.x0 - 50, rnd(V.y0 + 90, V.y1 - 90)];
     if ([...S.planes, ...S.marks].some(p => Math.hypot(p.x - x, p.y - y) < 240)) continue;
-    S.marks.push({x, y, k, a: angTo(x, y, rnd(320, W - 320), rnd(180, H - 180)), t: S.demo ? .01 : 2.2});
+    S.marks.push({x, y, k, a: angTo(x, y, rnd(V.x0 + 280, V.x1 - 280), rnd(V.y0 + 150, V.y1 - 150)), t: S.demo ? .01 : 2.2});
     return;
   }
 }
@@ -112,7 +114,7 @@ function land(p) {
   fx.push({k: 'text', x: p.x, y: p.y - 44, txt: `+${pts} ${word}`, t: 0, life: 1.6});
   fx.push({k: 'sparkle', x: p.x, y: p.y, t: 0, life: .7});
   if (S.combo >= 3) fx.push({k: 'confetti', x: p.x, y: p.y, t: 0, life: 1.3});
-  if (STARS.includes(S.landed)) fx.push({k: 'text', x: W / 2, y: H / 2, txt: `Star ${STARS.indexOf(S.landed) + 1} earned!`, t: 0, life: 2.2, big: 1});
+  if (STARS.includes(S.landed)) fx.push({k: 'text', x: (V.x0 + V.x1) / 2, y: (V.y0 + V.y1) / 2, txt: `Star ${STARS.indexOf(S.landed) + 1} earned!`, t: 0, life: 2.2, big: 1});
   tone(660, .14); setTimeout(() => tone(990, .22), 110); buzz(20);
 }
 
@@ -160,7 +162,7 @@ function update(dt) {
   for (const p of S.planes) {
     const ty = TYPES[p.k];
     if (p.st === 'air') {
-      if (S.demo && !p.lock && p.x > 60 && p.x < W - 60 && p.y > 60 && p.y < H - 60) autoPath(p);
+      if (S.demo && !p.lock && p.x > V.x0 + 60 && p.x < V.x1 - 60 && p.y > V.y0 + 60 && p.y < V.y1 - 60) autoPath(p);
       let rem = ty.sp * dt;
       // drop path points just behind the aircraft so it never loops back
       while (p.path.length > 1) {
@@ -177,9 +179,9 @@ function update(dt) {
         else if (p.lock) land(p);
       } else {
         p.x += Math.sin(p.a) * rem; p.y -= Math.cos(p.a) * rem;
-        const m = 30, inside = p.x > m && p.x < W - m && p.y > m && p.y < H - m;
+        const m = 30, inside = p.x > V.x0 + m && p.x < V.x1 - m && p.y > V.y0 + m && p.y < V.y1 - m;
         if (inside) p.in = true;
-        if (p.in && !inside) p.a = turnTo(p.a, angTo(p.x, p.y, W / 2, H / 2), 1.6 * dt);
+        if (p.in && !inside) p.a = turnTo(p.a, angTo(p.x, p.y, (V.x0 + V.x1) / 2, (V.y0 + V.y1) / 2), 1.6 * dt);
       }
     } else if (p.st === 'land') {
       p.lt += dt;
@@ -292,7 +294,8 @@ function drawPlane(p, now) {
 function render(now) {
   const sx = shake > 0 ? rnd(-1, 1) * shake * 14 : 0, sy = shake > 0 ? rnd(-1, 1) * shake * 14 : 0;
   const k = scale * dpr;
-  ctx.setTransform(k, 0, 0, k, sx * k, sy * k);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#7cc95a'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(k, 0, 0, k, (ox + sx * scale) * dpr, (oy + sy * scale) * dpr);
   ctx.drawImage(MAP, 0, 0, W, H);
   const dp = drawing && S.planes.find(p => p.id === drawing.id);
   if (dp) drawTarget(TYPES[dp.k].c, now);
@@ -309,7 +312,7 @@ function render(now) {
     ctx.globalAlpha = .7; ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(q.x, q.y, 28, 0, 7); ctx.stroke(); ctx.restore();
   }
   for (const m of S.marks) {
-    const x = clamp(m.x, 34, W - 34), y = clamp(m.y, 34, H - 34), col = T[TYPES[m.k].c].col, s = 1 + .08 * Math.sin(now / 120);
+    const x = clamp(m.x, V.x0 + 40, V.x1 - 40), y = clamp(m.y, V.y0 + 40, V.y1 - 40), col = T[TYPES[m.k].c].col, s = 1 + .08 * Math.sin(now / 120);
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
     ctx.beginPath(); ctx.arc(0, 0, 27, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = col; ctx.stroke();
     ctx.beginPath(); ctx.arc(0, 0, 33, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (m.t / 2.2)); ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke();
@@ -334,7 +337,7 @@ function render(now) {
 }
 
 /* ---------- screens ---------- */
-const PANELS = ['menu', 'help', 'settings', 'records', 'paused', 'over'];
+const PANELS = ['menu', 'help', 'settings', 'records', 'paused', 'over', 'bye'];
 let back = 'menu';
 function panel(id) {
   for (const p of PANELS) $(p).hidden = p !== id;
@@ -379,7 +382,8 @@ function pause(on) {
 
 /* settings */
 function renderSettings() {
-  for (const k of ['sound', 'vibrate']) $('set-' + k).setAttribute('aria-pressed', settings[k]);
+  for (const k of ['sound', 'vibrate', 'full']) $('set-' + k).setAttribute('aria-pressed', settings[k]);
+  $('fullnote').textContent = canFull() ? 'Hides the browser bars so swipes stay in the game' : standalone() ? 'The installed app already runs full screen' : 'Not supported in this browser. Install the app to play full screen';
   for (const b of document.querySelectorAll('#speed button')) b.setAttribute('aria-pressed', b.dataset.v === settings.speed);
   $('ver').textContent = VERSION;
   renderInstall();
@@ -387,6 +391,35 @@ function renderSettings() {
 function saveSettings() { store.set('runwayRush.settings', settings); renderSettings(); }
 $('set-sound').onclick = () => { settings.sound = !settings.sound; saveSettings(); audio(); tone(880, .1); };
 $('set-vibrate').onclick = () => { settings.vibrate = !settings.vibrate; saveSettings(); buzz(40); };
+$('set-full').onclick = () => { settings.full = !settings.full; saveSettings(); if (settings.full) goFull(); else leaveFull(); };
+
+/* ---------- full screen and exit ---------- */
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const canFull = () => !standalone() && !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+let exited = false;
+function goFull() {
+  if (!settings.full || exited || fsEl() || !canFull()) return;
+  const d = document.documentElement;
+  try {
+    const r = d.requestFullscreen ? d.requestFullscreen({navigationUI: 'hide'}) : d.webkitRequestFullscreen();
+    r?.then?.(tryLandscape).catch(() => {});
+  } catch (e) {}
+}
+function leaveFull() {
+  try { if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document)?.catch?.(() => {}); } catch (e) {}
+}
+// Full screen needs a tap, so ask on the first tap anywhere (and again if the player left it).
+addEventListener('pointerup', goFull, true);
+document.addEventListener('fullscreenchange', () => { if (!fsEl()) pause(true); setTimeout(resize, 100); });
+document.addEventListener('webkitfullscreenchange', () => setTimeout(resize, 100));
+$('exitgame').onclick = () => {
+  exited = true; drawing = null;
+  if (S.st === 'play') S.st = 'pause';
+  leaveFull();
+  try { window.close(); } catch (e) {}
+  setTimeout(() => panel('bye'), 250);
+};
+$('byeback').onclick = () => { exited = false; goFull(); toMenu(); };
 for (const b of document.querySelectorAll('#speed button')) b.onclick = () => { settings.speed = b.dataset.v; saveSettings(); };
 $('reset').onclick = () => { $('reset').hidden = true; $('resetask').hidden = false; };
 $('resetno').onclick = () => { $('reset').hidden = false; $('resetask').hidden = true; };
@@ -408,7 +441,7 @@ function renderRecords() {
 
 /* ---------- install and updates ---------- */
 let installEvt = null, swReg = null, latest = null;
-const standalone = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
+const standalone = () => matchMedia('(display-mode: standalone)').matches || (matchMedia('(display-mode: fullscreen)').matches && !fsEl()) || navigator.standalone === true;
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; renderInstall(); });
 addEventListener('appinstalled', () => { installEvt = null; renderInstall(true); });
@@ -471,7 +504,7 @@ function tryLandscape() { try { screen.orientation?.lock?.('landscape').catch(()
 /* ---------- input ---------- */
 function toMap(e) {
   const r = cv.getBoundingClientRect();
-  return {x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H};
+  return {x: (e.clientX - r.left - ox) / scale, y: (e.clientY - r.top - oy) / scale};
 }
 cv.addEventListener('pointerdown', e => {
   if (S.st !== 'play') return;
@@ -512,6 +545,7 @@ cv.addEventListener('pointermove', e => {
   for (const ev of e.getCoalescedEvents?.() || [e]) { if (drawing) addPoint(toMap(ev)); }
 });
 const end = () => { drawing = null; };
+stage.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerup', end);
 cv.addEventListener('pointercancel', end);
 
@@ -541,11 +575,16 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 
 /* ---------- loop ---------- */
 function resize() {
-  scale = Math.min(innerWidth / W, innerHeight / H);
+  const w = innerWidth, h = innerHeight, fit = Math.min(w / W, h / H);
+  // Fill the screen and crop the map's edges, unless the window is so tall that too much would be lost.
+  scale = w / h >= 1.2 ? Math.max(w / W, h / H) : fit;
+  ox = (w - W * scale) / 2; oy = (h - H * scale) / 2;
+  V.x0 = Math.max(0, -ox / scale); V.y0 = Math.max(0, -oy / scale);
+  V.x1 = Math.min(W, (w - ox) / scale); V.y1 = Math.min(H, (h - oy) / scale);
   dpr = Math.min(2, devicePixelRatio || 1);
-  stage.style.width = W * scale + 'px'; stage.style.height = H * scale + 'px';
-  stage.style.setProperty('--s', scale);
-  cv.width = Math.round(W * scale * dpr); cv.height = Math.round(H * scale * dpr);
+  stage.style.width = w + 'px'; stage.style.height = h + 'px';
+  stage.style.setProperty('--s', fit);
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   checkRotate();
 }
 addEventListener('resize', resize);
@@ -570,7 +609,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-if (location.search.includes('debug')) window.__rr = {get S() { return S; }, T, W, H, rec, settings};
+if (location.search.includes('debug')) window.__rr = {get S() { return S; }, get view() { return {ox, oy, scale}; }, T, W, H, rec, settings};
 const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 let started = false;
 function start(saved) {
