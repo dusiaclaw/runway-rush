@@ -33,9 +33,9 @@ const MAPS = {
   }},
   // Valley Cross: the orange runway crosses the red one.
   cross: {name: 'Valley Cross', img: 'assets/map-cross.jpg', T: {
-    red:    {kind: 'rw',  cx: 691,  cy: 364, dx: -0.857, dy: 0.516, L: 330, w: 29, tx: 936, ty: 216},
+    red:    {kind: 'rw',  cx: 693,  cy: 363, dx: 0.857,  dy: -0.516, L: 330, w: 29, tx: 450, ty: 509},
     orange: {kind: 'rw',  cx: 614,  cy: 278, dx: -0.547, dy: -0.837, L: 253, w: 29, tx: 729, ty: 454},
-    yellow: {kind: 'rw',  cx: 402,  cy: 268, dx: 0.503,  dy: 0.864, L: 155, w: 21, tx: 343, ty: 165},
+    yellow: {kind: 'rw',  cx: 398,  cy: 262, dx: -0.503, dy: -0.864, L: 157, w: 21, tx: 455, ty: 359},
     blue:   {kind: 'pad', cx: 1116, cy: 204, r: 46, tx: 1116, ty: 204},
   }},
   // Desert Oasis: red and yellow as on Sunny Isle; the orange runway lies at its own angle, landing from its top end.
@@ -146,9 +146,13 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
-const settings = Object.assign({sound: true, vibrate: true, full: true, spd: 1, fs: 1.2}, store.get('runwayRush.settings', {}));
+const settings = Object.assign({sound: true, vibrate: true, full: true, spd: 1, fs: 1.2, bs: 1, bo: 1}, store.get('runwayRush.settings', {}));
 const FONTS = [1, 1.2, 1.4];
 if (!FONTS.includes(settings.fs)) settings.fs = 1.2;
+const BSIZES = [.8, 1, 1.25, 1.5], BOPAC = [1, .75, .5];
+if (!BSIZES.includes(settings.bs)) settings.bs = 1;
+if (!BOPAC.includes(settings.bo)) settings.bo = 1;
+function applyButtons() { stage.style.setProperty('--bs', settings.bs); stage.style.setProperty('--bo', settings.bo); }
 if (!SPEEDS.includes(settings.spd)) settings.spd = 1;
 const blankRec = () => ({best: 0, mostLanded: 0, bestCombo: 0, total: 0, games: 0, stars: 0, top: []});
 const rec = Object.assign(blankRec(), store.get('runwayRush.records', {}));
@@ -749,7 +753,7 @@ async function startLevel(lv) {
 }
 function pause(on) {
   if (!S) return;
-  if (on && S.st === 'play') { S.st = 'pause'; drawing = null; panel('paused'); }
+  if (on && S.st === 'play') { S.st = 'pause'; drawing = null; panel('paused'); resize(); }
   else if (!on && S.st === 'pause' && !rotateNeeded()) { S.st = 'play'; panel(null); }
 }
 
@@ -853,6 +857,8 @@ $('spd').onclick = () => {
 function renderSettings() {
   for (const k of ['sound', 'vibrate', 'full']) $('set-' + k).setAttribute('aria-pressed', settings[k]);
   for (const b of document.querySelectorAll('#fontsize button')) b.setAttribute('aria-pressed', +b.dataset.f === settings.fs);
+  for (const b of document.querySelectorAll('#btnsize button')) b.setAttribute('aria-pressed', +b.dataset.v === settings.bs);
+  for (const b of document.querySelectorAll('#btnopac button')) b.setAttribute('aria-pressed', +b.dataset.v === settings.bo);
   $('fullnote').textContent = canFull() ? 'Hides the browser bars so swipes stay in the game' : standalone() ? 'The installed app already runs full screen' : 'Not supported in this browser. Install the app to play full screen';
   $('ver').textContent = VERSION;
   renderInstall();
@@ -861,6 +867,8 @@ function saveSettings() { store.set('runwayRush.settings', settings); renderSett
 $('set-sound').onclick = () => { settings.sound = !settings.sound; saveSettings(); audio(); tone(880, .1); };
 $('set-vibrate').onclick = () => { settings.vibrate = !settings.vibrate; saveSettings(); buzz(40); };
 for (const b of document.querySelectorAll('#fontsize button')) b.onclick = () => { settings.fs = +b.dataset.f; stage.style.setProperty('--fs', settings.fs); saveSettings(); };
+for (const b of document.querySelectorAll('#btnsize button')) b.onclick = () => { settings.bs = +b.dataset.v; applyButtons(); saveSettings(); };
+for (const b of document.querySelectorAll('#btnopac button')) b.onclick = () => { settings.bo = +b.dataset.v; applyButtons(); saveSettings(); };
 $('set-full').onclick = () => { settings.full = !settings.full; saveSettings(); if (settings.full) goFull(); else leaveFull(); };
 
 /* ---------- full screen and exit ---------- */
@@ -880,7 +888,14 @@ function leaveFull() {
 }
 // Full screen needs a tap, so ask on the first tap anywhere (and again if the player left it).
 addEventListener('pointerup', goFull, true);
-document.addEventListener('fullscreenchange', () => { if (!fsEl()) pause(true); setTimeout(resize, 100); });
+document.addEventListener('fullscreenchange', () => { if (!fsEl()) pause(true); else tryLandscape(); setTimeout(resize, 100); });
+// Keep the screen awake while playing.
+let wake = null;
+async function keepAwake() {
+  try { if (!wake && navigator.wakeLock && !document.hidden) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (e) {}
+}
+addEventListener('pointerup', keepAwake, true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
 document.addEventListener('webkitfullscreenchange', () => setTimeout(resize, 100));
 $('exitgame').onclick = () => {
   exited = true; drawing = null;
@@ -1064,8 +1079,18 @@ addEventListener('keydown', e => {
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 
 /* ---------- loop ---------- */
+// While a round is running, the game keeps its size when bars slide in or out on the same screen
+// orientation, so the map never jumps. It adopts the new size on the menus, the pause screen and rotation.
+let lockW = 0, lockH = 0;
 function resize() {
-  const w = innerWidth, h = innerHeight, fit = Math.min(w / W, h / H);
+  let w = innerWidth, h = innerHeight;
+  const playing = S && S.st === 'play' && !S.demo;
+  if (playing && lockW && (w > h) === (lockW > lockH) && Math.abs(w - lockW) < lockW * .3 && Math.abs(h - lockH) < lockH * .3) {
+    w = lockW; h = lockH;
+    if (cv.width === Math.round(w * dpr) && cv.height === Math.round(h * dpr)) { checkRotate(); return; }
+  }
+  lockW = w; lockH = h;
+  const fit = Math.min(w / W, h / H);
   // Fill the screen and crop the map's edges, unless the window is so tall that too much would be lost.
   scale = w / h >= 1.2 ? Math.max(w / W, h / H) : fit;
   ox = (w - W * scale) / 2; oy = (h - H * scale) / 2;
@@ -1075,6 +1100,7 @@ function resize() {
   stage.style.width = w + 'px'; stage.style.height = h + 'px';
   stage.style.setProperty('--s', fit);
   stage.style.setProperty('--fs', settings.fs);
+  applyButtons();
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   checkRotate();
 }
