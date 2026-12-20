@@ -223,8 +223,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     <h2>How to play</h2>
     <p>Press on a plane and draw a path to the runway of its colour. Don't let planes touch!</p>
     <div class="legend">
-     <div><img src="assets/sprites/jet_red.png" alt="Red jet"><span><b class="r">Red jets</b> land on the long runway, from its red end</span></div>
-     <div><img src="assets/sprites/prop_yellow.png" alt="Yellow propeller plane"><span><b class="y">Yellow planes</b> land on the short runway, from its yellow end</span></div>
+     <div><img src="assets/sprites/jet_red.png" alt="Red jet"><span><b class="r">Red jets</b> land on the long runway, from the end with the arrow</span></div>
+     <div><img src="assets/sprites/prop_yellow.png" alt="Yellow propeller plane"><span><b class="y">Yellow planes</b> land on the short runway, from the end with the arrow</span></div>
      <div><img src="assets/sprites/heli_blue.png" alt="Blue helicopter"><span><b class="b">Blue helicopters</b> land on the helipad</span></div>
      <div><img src="assets/sprites/jet_orange.png" alt="Orange jet"><span><b class="o">Orange planes</b> land on the orange runway, at airports that have one</span></div>
     </div>
@@ -335,7 +335,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 addEventListener('error', () => { const l = document.getElementById('loading'); if (l) { l.innerHTML = '<button class="btn go" onclick="location.reload()">Something went wrong. Tap to reload</button>'; l.style.pointerEvents = 'auto'; } });
 </script>
 <!-- ?v= must match version.js: it stops browsers from mixing a new page with an old cached script. -->
-<script src="version.js?v=1.6.0"></script>
-<script src="js/game.js?v=1.6.0"></script>
+<script src="version.js?v=1.6.1"></script>
+<script src="js/game.js?v=1.6.1"></script>
 </body>
 </html>

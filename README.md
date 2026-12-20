@@ -69,8 +69,8 @@ To release a new version, change the number in `version.js` and the matching `?v
 
 | Aircraft | Lands on |
 | --- | --- |
-| Red jets and red wide-bodies | The long runway, from its red end (top right) |
-| Yellow propeller planes and seaplanes | The short runway, from its yellow end (top) |
+| Red jets and red wide-bodies | The long runway, from the end with the arrow |
+| Yellow propeller planes and seaplanes | The short runway, from the end with the arrow |
 | Blue helicopters | The helipad |
 | Orange jets and propeller planes | The orange runway (Twin Coast, Valley Cross and Desert Oasis) |
 
