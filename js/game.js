@@ -145,7 +145,9 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
-const settings = Object.assign({sound: true, vibrate: true, full: true, spd: 1}, store.get('runwayRush.settings', {}));
+const settings = Object.assign({sound: true, vibrate: true, full: true, spd: 1, fs: 1.2}, store.get('runwayRush.settings', {}));
+const FONTS = [1, 1.2, 1.4];
+if (!FONTS.includes(settings.fs)) settings.fs = 1.2;
 if (!SPEEDS.includes(settings.spd)) settings.spd = 1;
 const blankRec = () => ({best: 0, mostLanded: 0, bestCombo: 0, total: 0, games: 0, stars: 0, top: []});
 const rec = Object.assign(blankRec(), store.get('runwayRush.records', {}));
@@ -656,11 +658,12 @@ function render(now) {
     const k = f.t / f.life;
     if (f.k === 'text') {
       ctx.save(); ctx.globalAlpha = k > .75 ? (1 - k) * 4 : 1;
-      pill(f.x, f.y - k * 30, f.txt, f.big ? 34 : 22, f.col || (f.big ? '#59b84a' : '#ff8a3d')); ctx.restore();
+      pill(f.x, f.y - k * 30, f.txt, (f.big ? 34 : 22) * settings.fs, f.col || (f.big ? '#59b84a' : '#ff8a3d')); ctx.restore();
     } else if (f.k === 'coin') {
       ctx.save(); ctx.globalAlpha = k > .75 ? (1 - k) * 4 : 1;
       const y = f.y - k * 24;
-      pill(f.x + 10, y, f.txt, 18, '#d48a00'); coinDot(f.x - 22, y, 10); ctx.restore();
+      const z = settings.fs;
+      pill(f.x + 10 * z, y, f.txt, 18 * z, '#d48a00'); coinDot(f.x - 22 * z, y, 10 * z); ctx.restore();
     } else if (f.k === 'sparkle') sprite(IMG.sparkle, f.x, f.y, k, .4 + k * .5, 1 - k);
     else if (f.k === 'confetti') sprite(IMG.confetti, f.x, f.y - k * 20, 0, .6 + k * .5, 1 - k * k);
     else if (f.k === 'smoke') sprite(IMG[k < .33 ? 'smoke_1' : k < .66 ? 'smoke_2' : 'smoke_3'], f.x, f.y, 0, .45 + k * .2, 1 - k);
@@ -848,6 +851,7 @@ $('spd').onclick = () => {
 /* settings */
 function renderSettings() {
   for (const k of ['sound', 'vibrate', 'full']) $('set-' + k).setAttribute('aria-pressed', settings[k]);
+  for (const b of document.querySelectorAll('#fontsize button')) b.setAttribute('aria-pressed', +b.dataset.f === settings.fs);
   $('fullnote').textContent = canFull() ? 'Hides the browser bars so swipes stay in the game' : standalone() ? 'The installed app already runs full screen' : 'Not supported in this browser. Install the app to play full screen';
   $('ver').textContent = VERSION;
   renderInstall();
@@ -855,6 +859,7 @@ function renderSettings() {
 function saveSettings() { store.set('runwayRush.settings', settings); renderSettings(); }
 $('set-sound').onclick = () => { settings.sound = !settings.sound; saveSettings(); audio(); tone(880, .1); };
 $('set-vibrate').onclick = () => { settings.vibrate = !settings.vibrate; saveSettings(); buzz(40); };
+for (const b of document.querySelectorAll('#fontsize button')) b.onclick = () => { settings.fs = +b.dataset.f; stage.style.setProperty('--fs', settings.fs); saveSettings(); };
 $('set-full').onclick = () => { settings.full = !settings.full; saveSettings(); if (settings.full) goFull(); else leaveFull(); };
 
 /* ---------- full screen and exit ---------- */
@@ -932,10 +937,11 @@ async function checkUpdates(quiet) {
     const txt = await (await fetch('version.js?check=' + Date.now(), {cache: 'no-store'})).text();
     latest = (txt.match(/RR_VERSION\s*=\s*'([^']+)'/) || [])[1] || null;
     await swReg?.update().catch(() => {});
-    const avail = (latest && newer(latest, VERSION)) || !!(swReg?.waiting && navigator.serviceWorker.controller);
+    // Only the version number decides: a waiting worker alone can be a leftover of the first install.
+    const avail = !!(latest && newer(latest, VERSION));
     $('badge').hidden = !avail;
     $('upgo').hidden = !avail;
-    if (avail) $('upnote').textContent = `Version ${latest && newer(latest, VERSION) ? latest : 'update'} is available.`;
+    if (avail) $('upnote').textContent = `Version ${latest} is available.`;
     else if (!quiet) $('upnote').textContent = `You have the latest version.`;
   } catch (e) {
     if (!quiet) $('upnote').textContent = "Couldn't check for updates. Are you online?";
@@ -1067,6 +1073,7 @@ function resize() {
   dpr = Math.min(2, devicePixelRatio || 1);
   stage.style.width = w + 'px'; stage.style.height = h + 'px';
   stage.style.setProperty('--s', fit);
+  stage.style.setProperty('--fs', settings.fs);
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   checkRotate();
 }

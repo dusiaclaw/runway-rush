@@ -18,7 +18,7 @@ then open http://localhost:8000.
 
 - The main menu has **Play**, **Shop** (with your coins), **Settings**, **Records** and **How to play**, with planes landing by themselves in the background.
 - **Play** opens the level map: 12 levels on Sunny Isle plus **Endless**. Each level opens with a briefing (goal, weather, star targets, your bonuses) and has its own Shop button.
-- **Settings:** sound, vibration, full screen, the version number, **Check for updates**, **Install app**, **Exit game** and resetting all progress.
+- **Settings:** sound, vibration, full screen, text size (Normal, Large, Extra large), the version number, **Check for updates**, **Install app**, **Exit game** and resetting all progress.
 - **Records:** level stars and levels cleared, coins earned, endless best score, landings and stars, best combo, total landings, games played, and your top five endless runs. Everything is saved in the browser.
 - On a phone held upright, the game asks you to turn it sideways.
 

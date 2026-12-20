@@ -19,11 +19,12 @@
 :root{color-scheme:light;--ink:#26324a;--dim:#6b7689;--red:#ff5a4a;--redd:#c9392b;--yel:#ffc82e;--blue:#3aa0ff;--org:#ff8a3d;--grass:#7cc95a;--soft:#f1f5f8}
 :root[data-theme]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{height:100%;margin:0;overscroll-behavior:none;touch-action:none}
 body{background:var(--grass);color:var(--ink);font:600 16px/1.3 Fredoka,system-ui,sans-serif;display:grid;place-items:center;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 #stage{position:relative;--s:1;width:100vw;height:100vh;overflow:hidden}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
-.u{font-size:max(11px,calc(var(--s)*22px))}
+.u{font-size:max(calc(11px*var(--fs,1.2)),calc(var(--s)*22px*var(--fs,1.2)))}
 button{font:inherit;color:inherit;cursor:pointer;min-height:44px}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
@@ -74,7 +75,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 /* main menu */
 #menu{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,21em) 1fr;background:linear-gradient(90deg,rgba(18,52,32,.72),rgba(18,52,32,.35) 45%,rgba(18,52,32,0) 70%)}
 #menu[hidden]{display:none}
-.mcol{display:flex;flex-direction:column;justify-content:center;gap:.55em;padding:1em 1.4em 1em max(1.6em,env(safe-area-inset-left))}
+.mcol{display:flex;flex-direction:column;justify-content:safe center;overflow-y:auto;gap:.55em;padding:1em 1.4em 1em max(1.6em,env(safe-area-inset-left))}
+@media (max-height:430px){.mcol{gap:.4em;padding-top:.6em;padding-bottom:.6em}.logo{margin-bottom:0}.logo img{width:3.4em;height:3.4em}.logo h1{font-size:2em}.tag{display:none}.mcol .btn{padding-top:.3em;padding-bottom:.3em}}
 .logo{display:flex;align-items:center;gap:.7em;margin-bottom:.4em}
 .logo img{width:4.6em;height:4.6em;border-radius:1.05em;box-shadow:0 .25em .6em rgba(0,0,0,.25)}
 .logo h1{margin:0;font-size:2.4em;line-height:1;color:#fff;text-shadow:0 .08em 0 rgba(0,0,0,.25)}
@@ -237,6 +239,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
     <div class="set"><span>Sound<small>Chimes, landings and warnings</small></span><button class="sw" id="set-sound" aria-label="Sound"></button></div>
     <div class="set"><span>Vibration<small>Buzz on landings and near misses, on phones that support it</small></span><button class="sw" id="set-vibrate" aria-label="Vibration"></button></div>
     <div class="set"><span>Full screen<small id="fullnote"></small></span><button class="sw" id="set-full" aria-label="Full screen"></button></div>
+    <div class="set"><span>Text size<small>Menus, buttons and the messages on the map</small></span>
+     <div class="seg" id="fontsize" role="group" aria-label="Text size"><button data-f="1">Normal</button><button data-f="1.2" style="font-size:.95em">Large</button><button data-f="1.4" style="font-size:1.05em">Extra large</button></div></div>
     <h3>App</h3>
     <div class="app">
      <div class="line"><span>Version <b class="ver" id="ver"></b><small id="upnote">Check whether a newer version is out.</small></span>
@@ -331,7 +335,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 addEventListener('error', () => { const l = document.getElementById('loading'); if (l) { l.innerHTML = '<button class="btn go" onclick="location.reload()">Something went wrong. Tap to reload</button>'; l.style.pointerEvents = 'auto'; } });
 </script>
 <!-- ?v= must match version.js: it stops browsers from mixing a new page with an old cached script. -->
-<script src="version.js?v=1.5.0"></script>
-<script src="js/game.js?v=1.5.0"></script>
+<script src="version.js?v=1.6.0"></script>
+<script src="js/game.js?v=1.6.0"></script>
 </body>
 </html>
