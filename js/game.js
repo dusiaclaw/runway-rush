@@ -46,7 +46,7 @@ const rec = Object.assign(blankRec(), store.get('runwayRush.records', {}));
 { const old = store.get('runwayRush.best', 0); if (old > rec.best) rec.best = old; }
 
 const IMG = {}, SH = {};
-let MAP, S, fx = [], drawing = null, shake = 0, ac = null, scale = 1, dpr = 1, uiT = 0;
+let MAP, S = null, fx = [], drawing = null, shake = 0, ac = null, scale = 1, dpr = 1, uiT = 0;
 
 function fresh(st) {
   return {
@@ -372,6 +372,7 @@ function newGame() {
   tryLandscape();
 }
 function pause(on) {
+  if (!S) return;
   if (on && S.st === 'play') { S.st = 'pause'; drawing = null; panel('paused'); }
   else if (!on && S.st === 'pause' && !rotateNeeded()) { S.st = 'play'; panel(null); }
 }
@@ -450,13 +451,13 @@ $('upgo').onclick = async () => {
   await swReg?.unregister().catch(() => {});
   location.reload();
 };
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+try { if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => {
     swReg = r;
     r.addEventListener('updatefound', () => r.installing?.addEventListener('statechange', () => { if (r.waiting && navigator.serviceWorker.controller) checkUpdates(true); }));
     checkUpdates(true);
   }).catch(() => {});
-}
+} } catch (e) {}
 
 /* ---------- orientation ---------- */
 const rotateNeeded = () => innerHeight > innerWidth && matchMedia('(pointer: coarse)').matches;
@@ -515,7 +516,7 @@ cv.addEventListener('pointerup', end);
 cv.addEventListener('pointercancel', end);
 
 const on = (id, f) => $(id).addEventListener('click', f);
-on('newgame', newGame);
+on('newgame', () => { if (started) newGame(); });
 on('opensettings', () => { back = 'menu'; panel('settings'); });
 on('openrecords', () => { back = 'menu'; panel('records'); });
 on('openhelp', () => { back = 'menu'; panel('help'); });
@@ -529,6 +530,7 @@ on('psettings', () => { back = 'paused'; panel('settings'); });
 on('again', () => { S = fresh('play'); fx = []; panel(null); });
 on('omenu', toMenu);
 addEventListener('keydown', e => {
+  if (!S) return;
   if (e.key === ' ' || e.key === 'p' || e.key === 'P') { if (S.st === 'play' || S.st === 'pause') { e.preventDefault(); pause(S.st === 'play'); } }
   if (e.key === 'Escape') {
     if (S.st === 'play') pause(true);
@@ -547,7 +549,11 @@ function resize() {
   checkRotate();
 }
 addEventListener('resize', resize);
-addEventListener('orientationchange', () => setTimeout(resize, 200));
+// Phones can report the old size for a moment after rotating, so measure again a little later.
+const settle = () => { resize(); setTimeout(resize, 250); setTimeout(resize, 700); };
+addEventListener('orientationchange', settle);
+try { screen.orientation?.addEventListener('change', settle); } catch (e) {}
+window.visualViewport?.addEventListener('resize', resize);
 
 let last = performance.now();
 function frame(now) {
@@ -566,8 +572,11 @@ function frame(now) {
 
 if (location.search.includes('debug')) window.__rr = {get S() { return S; }, T, W, H, rec, settings};
 const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+let started = false;
 function start(saved) {
-  if (saved && saved.planes && saved.st !== 'menu') { S = saved; if (S.st === 'play') S.st = 'pause'; }
+  if (started) return;
+  started = true;
+  if (saved && saved.planes && 'maxCombo' in saved && ['play', 'pause', 'over'].includes(saved.st)) { S = saved; if (S.st === 'play') S.st = 'pause'; }
   else S = fresh('menu');
   window.claude?.hot?.snapshot?.(() => S);
   panel(S.st === 'menu' ? 'menu' : S.st === 'pause' ? 'paused' : null);
@@ -577,11 +586,14 @@ function start(saved) {
 $('vermenu').textContent = 'v' + VERSION;
 Promise.all([load('assets/map.jpg').then(i => MAP = i),
   ...SPRITES.map(n => load(`assets/sprites/${n}.png`).then(i => { IMG[n] = i; SH[n] = silhouette(i); })),
-  document.fonts?.load('700 20px Fredoka').catch(() => {})])
+  Promise.race([document.fonts?.load('700 20px Fredoka').catch(() => {}), new Promise(r => setTimeout(r, 1500))])])
   .then(() => {
     $('loading').remove();
     const h = window.claude?.hot;
-    h?.ready ? h.ready(start) : start(h?.data);
+    if (h?.ready) { h.ready(start); setTimeout(() => start(), 1500); } else start(h?.data);
   })
-  .catch(() => { $('loading').textContent = 'Could not load the game images.'; });
+  .catch(() => {
+    $('loading').innerHTML = '<button class="btn go">Could not load the game. Tap to try again</button>';
+    $('loading').style.pointerEvents = 'auto'; $('loading').onclick = () => location.reload();
+  });
 }

@@ -24,6 +24,7 @@ self.addEventListener('fetch', e => {
   }
   if (url.origin !== location.origin) return;
   if (req.mode === 'navigate') { e.respondWith(caches.match('index.html').then(hit => hit || fetch(req))); return; }
-  // Requests with a query string (the update check) always go to the network.
-  e.respondWith(caches.match(req).then(hit => hit || fetch(req)));
+  // The update check always goes to the network; ?v= on scripts is ignored for the cache.
+  if (url.searchParams.has('check')) return;
+  e.respondWith(caches.match(req, {ignoreSearch: true}).then(hit => hit || fetch(req)));
 });

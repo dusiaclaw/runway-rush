@@ -114,7 +114,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #rtop span,#rtop em{color:var(--dim);font-style:normal;font-weight:500;font-size:.85em}
 #rtop li.none{display:block;color:var(--dim);font-weight:500}
 
-#loading{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--s)*28px);color:#fff}
+#loading{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--s)*28px);color:#fff;pointer-events:none;background:rgba(18,52,32,.35)}
 
 /* rotate prompt */
 #rotate{position:fixed;inset:0;z-index:9;display:grid;place-items:center;align-content:center;gap:18px;padding:24px;text-align:center;background:linear-gradient(160deg,#8ed566,#5bb043);color:#fff}
@@ -217,7 +217,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
  <h2>Turn your device</h2>
  <p>Runway Rush plays in landscape. Rotate your phone sideways to see the whole airport.</p>
 </div>
-<script src="version.js"></script>
-<script src="js/game.js"></script>
+<script>
+// If anything stops the game from starting, say so and offer a reload instead of a frozen "Loading…".
+addEventListener('error', () => { const l = document.getElementById('loading'); if (l) { l.innerHTML = '<button class="btn go" onclick="location.reload()">Something went wrong. Tap to reload</button>'; l.style.pointerEvents = 'auto'; } });
+</script>
+<!-- ?v= must match version.js: it stops browsers from mixing a new page with an old cached script. -->
+<script src="version.js?v=1.1.1"></script>
+<script src="js/game.js?v=1.1.1"></script>
 </body>
 </html>

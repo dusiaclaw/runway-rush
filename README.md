@@ -25,7 +25,7 @@ then open http://localhost:8000.
 
 The game is a Progressive Web App: `manifest.webmanifest` and `sw.js` let it be installed to the home screen and played offline. Installing needs HTTPS (GitHub Pages works) and a browser that supports it: Chrome or Edge on Android and desktop. On iPhone and iPad, use Share → Add to Home Screen.
 
-To release a new version, change the number in `version.js`. Players who tap **Check for updates** see the new version and an **Update now** button, which switches to it and reloads. Installed copies notice by themselves the next time they open.
+To release a new version, change the number in `version.js` and the matching `?v=` on the two script tags at the end of `index.html` (that query stops browsers from mixing a new page with an old cached script). Players who tap **Check for updates** see the new version and an **Update now** button, which switches to it and reloads. Installed copies notice by themselves the next time they open.
 
 ## How to play
 
