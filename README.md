@@ -1,39 +1,57 @@
 # Runway Rush
 
-A browser air traffic control game, shown from above on a radar scope. You are the approach controller: give arriving aircraft headings, altitudes and speeds, clear them for the approach to runway 27, keep them apart and land them for points.
+A casual top-down airport game on a sunny cartoon island. Draw a path from each arriving aircraft to the runway of its colour, keep them apart, and land as many as you can.
 
 ## Play
 
-Open `index.html` in a browser. It is one file with nothing to install or build.
+Open `index.html` through any web server, or turn on GitHub Pages for this repository (Settings → Pages → Deploy from a branch → `main`, `/ (root)`). The game is plain HTML, CSS and JavaScript, with no build step.
 
-## Controls
+To try it locally:
 
-| Input | Action |
+```
+python3 -m http.server
+```
+
+then open http://localhost:8000.
+
+## How to play
+
+| Aircraft | Lands on |
 | --- | --- |
-| Click an aircraft or a strip | Select it |
-| Drag from an aircraft | Set its heading (snaps to 5°) |
-| Drag empty space, scroll | Pan, zoom |
-| `←` `→` | Heading −5° / +5° |
-| `↑` `↓` | Altitude +1,000 / −1,000 ft |
-| `[` `]` | Speed −10 / +10 kt |
-| `I` | Clear for the ILS approach to runway 27 |
-| `G` | Go around |
-| `Tab` | Next aircraft |
-| `Space` | Pause |
-| `1` `2` `4` | Time speed |
+| Red jets and red wide-bodies | The long runway, from its red end (top right) |
+| Yellow propeller planes and seaplanes | The short runway, from its yellow end (top) |
+| Blue helicopters | The helipad |
 
-Typed commands also work, for example `H270 A3000 S180 I`.
+- Press on an aircraft and drag to draw its path. Finish on the touchdown point at the coloured end of its runway, roughly in line with the runway. The path locks with a chime.
+- A marker at the edge of the screen shows where the next aircraft will appear.
+- Aircraft without a path fly straight and turn back at the edge of the map.
+- Two aircraft that get too close show a red warning ring. If they touch, the game ends.
+- `Space`, `P` or `Esc` pauses.
 
 ## Scoring
 
-Each landing scores `base × approach grade × punctuality + bonuses`, multiplied by your streak:
+- Every landing scores 10 points × your combo.
+- Landing again within 8 seconds raises the combo by one. A near miss resets it to ×1.
+- Stars at 20, 40 and 60 landings. Your best score is saved in the browser.
+- Traffic gets busier as you land more aircraft.
 
-- **Base:** Light 100, Medium 150, Heavy 250.
-- **Approach grade:** Perfect ×1.5, Good ×1.0, Rough ×0.6, from the intercept angle, joining the glide slope from below, and a stable speed at 2 NM.
-- **Punctuality:** ×1.2 within 2 minutes of schedule, ×0.8 if more than 5 minutes late.
-- **Bonuses:** up to +50 for a short track, +100 for landing a low-fuel aircraft.
-- **Streak:** each Perfect landing in a row adds ×0.25, up to ×3.
+## Project layout
 
-Penalties reset the streak: loss of separation −200 plus −20 a second, wake spacing −100, go-around −50, aircraft leaving the sector −150. A collision or running out of fuel ends the shift. After 30 minutes of game time you get a report card grading Safety, Efficiency, Punctuality and Throughput.
+| Path | What it is |
+| --- | --- |
+| `index.html` | Page, HUD and screens |
+| `js/game.js` | Game logic and drawing |
+| `assets/map.jpg` | Island airport map |
+| `assets/sprites/` | Aircraft, buildings and effects, cut out with transparency |
+| `assets/src/` | Original generated sprite sheets on magenta backgrounds |
+| `tools/cut_sprites.py` | Cuts a magenta sprite sheet into transparent PNGs |
+| `prototypes/radar/` | The earlier radar-style prototype and its design notes |
 
-See [DESIGN.md](DESIGN.md) for the full design and roadmap.
+The landing targets in `js/game.js` (`T`) are measured in map pixels. If you replace the map, update them to match its runways and helipad.
+
+To cut a new sheet:
+
+```
+pip install pillow numpy scipy
+python3 tools/cut_sprites.py assets/src/aircraft.jpg out/
+```
