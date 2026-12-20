@@ -1,10 +1,11 @@
 // Runway Rush: draw a path from each aircraft to the runway of its colour.
 {
+const VERSION = self.RR_VERSION || 'dev';
 const W = 1344, H = 756;
 const $ = id => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage');
 
-// Landing targets, in map pixels (measured from assets/src/map.jpg).
+// Landing targets, in map pixels (measured from assets/map.jpg).
 // Runways: centre, unit axis pointing in the landing direction, half length,
 // half width and the touchdown point. The helipad is a circle.
 const T = {
@@ -23,6 +24,7 @@ const TYPES = {
 const SPRITES = [...Object.keys(TYPES), 'cloud_s', 'cloud_m', 'cloud_l', 'smoke_1', 'smoke_2', 'smoke_3',
   'ring_warn', 'warning', 'sparkle', 'confetti'];
 const STARS = [20, 40, 60];
+const SPEEDS = {relaxed: .8, normal: 1, fast: 1.25};
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -31,25 +33,34 @@ const angTo = (x, y, tx, ty) => Math.atan2(tx - x, -(ty - y));
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 const lerpA = (a, b, k) => a + wrapA(b - a) * k;
 const turnTo = (a, b, max) => a + clamp(wrapA(b - a), -max, max);
+const starCount = n => STARS.filter(s => n >= s).length;
+
+/* ---------- saved settings and records ---------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+const settings = Object.assign({sound: true, vibrate: true, speed: 'normal'}, store.get('runwayRush.settings', {}));
+const blankRec = () => ({best: 0, mostLanded: 0, bestCombo: 0, total: 0, games: 0, stars: 0, top: []});
+const rec = Object.assign(blankRec(), store.get('runwayRush.records', {}));
+{ const old = store.get('runwayRush.best', 0); if (old > rec.best) rec.best = old; }
 
 const IMG = {}, SH = {};
 let MAP, S, fx = [], drawing = null, shake = 0, ac = null, scale = 1, dpr = 1, uiT = 0;
-let best = 0;
-try { best = +localStorage.getItem('runwayRush.best') || 0; } catch (e) {}
 
-function fresh() {
+function fresh(st) {
   return {
-    st: 'start', t: 0, planes: [], marks: [], landed: 0, score: 0, combo: 1, lastLand: -99,
-    spawnT: 1, warned: {}, id: 0,
+    st, demo: st === 'menu', t: 0, planes: [], marks: [], landed: 0, score: 0, combo: 1, maxCombo: 1, lastLand: -99,
+    spawnT: st === 'menu' ? .3 : 1, warned: {}, id: 0,
     clouds: [{x: 160, y: 90, k: 'cloud_l', v: 7}, {x: 820, y: 520, k: 'cloud_m', v: 9}, {x: 560, y: 10, k: 'cloud_s', v: 11}],
   };
 }
 const radius = p => IMG[p.k].width * TYPES[p.k].sc * .36;
 
-/* ---------- sound ---------- */
+/* ---------- sound and vibration ---------- */
 function audio() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume?.(); } catch (e) {} }
 function tone(f, d, type = 'sine', v = .05, f2) {
-  if (!ac) return;
+  if (!ac || !settings.sound || S?.demo) return;
   try {
     const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
     o.type = type; o.frequency.setValueAtTime(f, t);
@@ -58,6 +69,7 @@ function tone(f, d, type = 'sine', v = .05, f2) {
     o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
   } catch (e) {}
 }
+const buzz = ms => { if (settings.vibrate && !S?.demo) try { navigator.vibrate?.(ms); } catch (e) {} };
 
 /* ---------- game rules ---------- */
 function queueSpawn() {
@@ -68,17 +80,31 @@ function queueSpawn() {
     const side = Math.floor(Math.random() * 4);
     const [x, y] = side === 0 ? [rnd(120, W - 120), -50] : side === 1 ? [W + 50, rnd(90, H - 90)]
       : side === 2 ? [rnd(120, W - 120), H + 50] : [-50, rnd(90, H - 90)];
-    const near = [...S.planes, ...S.marks].some(p => Math.hypot(p.x - x, p.y - y) < 240);
-    if (near) continue;
-    S.marks.push({x, y, k, a: angTo(x, y, rnd(320, W - 320), rnd(180, H - 180)), t: 2.2});
+    if ([...S.planes, ...S.marks].some(p => Math.hypot(p.x - x, p.y - y) < 240)) continue;
+    S.marks.push({x, y, k, a: angTo(x, y, rnd(320, W - 320), rnd(180, H - 180)), t: S.demo ? .01 : 2.2});
     return;
   }
 }
 
+// Menu demo: give an aircraft a smooth path to its own runway.
+function autoPath(p) {
+  const tg = T[TYPES[p.k].c];
+  const ax = tg.kind === 'rw' ? tg.tx - tg.dx * 170 : tg.cx, ay = tg.kind === 'rw' ? tg.ty - tg.dy * 170 : tg.cy;
+  const cx = p.x + Math.sin(p.a) * 220, cy = p.y - Math.cos(p.a) * 220;
+  for (let i = 1; i <= 28; i++) {
+    const s = i / 28, u = 1 - s;
+    p.path.push({x: u * u * p.x + 2 * u * s * cx + s * s * ax, y: u * u * p.y + 2 * u * s * cy + s * s * ay});
+  }
+  p.path.push({x: tg.tx, y: tg.ty});
+  p.lock = true;
+}
+
 function land(p) {
   p.st = 'land'; p.lt = 0; p.lock = false; p.path = [];
+  if (S.demo) return;
   S.landed++;
   S.combo = S.t - S.lastLand < 8 ? S.combo + 1 : 1;
+  S.maxCombo = Math.max(S.maxCombo, S.combo);
   S.lastLand = S.t;
   const pts = 10 * S.combo;
   S.score += pts;
@@ -87,29 +113,43 @@ function land(p) {
   fx.push({k: 'sparkle', x: p.x, y: p.y, t: 0, life: .7});
   if (S.combo >= 3) fx.push({k: 'confetti', x: p.x, y: p.y, t: 0, life: 1.3});
   if (STARS.includes(S.landed)) fx.push({k: 'text', x: W / 2, y: H / 2, txt: `Star ${STARS.indexOf(S.landed) + 1} earned!`, t: 0, life: 2.2, big: 1});
-  tone(660, .14); setTimeout(() => tone(990, .22), 110);
+  tone(660, .14); setTimeout(() => tone(990, .22), 110); buzz(20);
 }
 
 function crash(a, b) {
   S.st = 'over';
   drawing = null;
-  const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
-  fx.push({k: 'boom', x, y, t: 0, life: 1.6});
+  fx.push({k: 'boom', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, t: 0, life: 1.6});
   shake = .6;
-  tone(180, .8, 'sawtooth', .08, 40);
-  if (S.score > best) { best = S.score; try { localStorage.setItem('runwayRush.best', best); } catch (e) {} }
-  setTimeout(showOver, 1300);
+  tone(180, .8, 'sawtooth', .08, 40); buzz([120, 60, 220]);
+  const newBest = saveRun();
+  setTimeout(() => showOver(newBest), 1300);
+}
+
+function saveRun() {
+  const newBest = S.score > rec.best && S.score > 0;
+  rec.games++; rec.total += S.landed;
+  rec.best = Math.max(rec.best, S.score);
+  rec.mostLanded = Math.max(rec.mostLanded, S.landed);
+  rec.bestCombo = Math.max(rec.bestCombo, S.landed ? S.maxCombo : 0);
+  rec.stars = Math.max(rec.stars, starCount(S.landed));
+  const d = new Date();
+  rec.top.push({s: S.score, l: S.landed, d: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`});
+  rec.top.sort((x, y) => y.s - x.s || y.l - x.l);
+  rec.top = rec.top.slice(0, 5);
+  store.set('runwayRush.records', rec);
+  return newBest;
 }
 
 function update(dt) {
   S.t += dt;
-  // spawning
-  S.spawnT -= dt;
   const flying = S.planes.filter(p => p.st === 'air').length;
+  S.spawnT -= dt;
   if (!flying && !S.marks.length && S.spawnT > 1) S.spawnT = 1;
   if (S.spawnT <= 0) {
-    if (flying + S.marks.length < 3 + Math.floor(S.landed / 6)) queueSpawn();
-    S.spawnT = Math.max(2.4, 6.5 - S.landed * .12) * rnd(.8, 1.2);
+    const cap = S.demo ? 3 : 3 + Math.floor(S.landed / 6);
+    if (flying + S.marks.length < cap) queueSpawn();
+    S.spawnT = S.demo ? rnd(2.5, 4) : Math.max(2.4, 6.5 - S.landed * .12) * rnd(.8, 1.2);
   }
   for (const m of S.marks) if ((m.t -= dt) <= 0) {
     S.planes.push({id: ++S.id, k: m.k, x: m.x, y: m.y, a: m.a, path: [], lock: false, st: 'air', alt: 1, lt: 0, in: false, al: 1});
@@ -120,6 +160,7 @@ function update(dt) {
   for (const p of S.planes) {
     const ty = TYPES[p.k];
     if (p.st === 'air') {
+      if (S.demo && !p.lock && p.x > 60 && p.x < W - 60 && p.y > 60 && p.y < H - 60) autoPath(p);
       let rem = ty.sp * dt;
       // drop path points just behind the aircraft so it never loops back
       while (p.path.length > 1) {
@@ -158,6 +199,7 @@ function update(dt) {
     }
   }
   S.planes = S.planes.filter(p => p.st !== 'gone');
+  if (S.demo) return;
 
   // separation
   const air = S.planes.filter(p => p.st === 'air'), now = {};
@@ -169,7 +211,7 @@ function update(dt) {
       a.warn = b.warn = true;
       const key = a.id + '-' + b.id;
       now[key] = {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 36};
-      if (!S.warned[key]) { S.combo = 1; tone(520, .18, 'square', .03); setTimeout(() => tone(520, .18, 'square', .03), 220); }
+      if (!S.warned[key]) { S.combo = 1; tone(520, .18, 'square', .03); setTimeout(() => tone(520, .18, 'square', .03), 220); buzz(60); }
     }
   }
   S.warned = now;
@@ -197,7 +239,7 @@ function pill(x, y, txt, size, col) {
 
 function drawTarget(c, now) {
   const tg = T[c], pulse = .22 + .14 * Math.sin(now / 160);
-  ctx.save(); ctx.globalAlpha = 1;
+  ctx.save();
   ctx.fillStyle = tg.col; ctx.strokeStyle = tg.col; ctx.lineWidth = 5;
   if (tg.kind === 'rw') {
     ctx.translate(tg.cx, tg.cy); ctx.rotate(Math.atan2(tg.dy, tg.dx));
@@ -208,7 +250,6 @@ function drawTarget(c, now) {
     ctx.globalAlpha = .9; ctx.stroke();
   }
   ctx.restore();
-  // touchdown marker
   ctx.save(); ctx.globalAlpha = .8 + .2 * Math.sin(now / 160);
   ctx.beginPath(); ctx.arc(tg.tx, tg.ty, 12 + 4 * Math.sin(now / 160), 0, 7);
   ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.restore();
@@ -216,7 +257,7 @@ function drawTarget(c, now) {
 
 function drawPath(p) {
   const col = T[TYPES[p.k].c].col, pts = [{x: p.x, y: p.y}, ...p.path];
-  // place dots from the end of the path backwards, so they stay put on the ground
+  // dots are placed from the end of the path backwards, so they stay put on the ground
   let carry = 0;
   for (let i = pts.length - 1; i > 0; i--) {
     const a = pts[i], b = pts[i - 1], len = Math.hypot(a.x - b.x, a.y - b.y);
@@ -257,7 +298,7 @@ function render(now) {
   if (dp) drawTarget(TYPES[dp.k].c, now);
   for (const c of S.clouds) sprite(SH[c.k], c.x + 90, c.y + 110, 0, 1, .1);
   S.planes.filter(p => p.st === 'land').forEach(p => drawPlane(p, now));
-  S.planes.filter(p => p.st === 'air' && (p.path.length || p.lock)).forEach(drawPath);
+  S.planes.filter(p => p.st === 'air' && (p.path.length || p.lock) && !S.demo).forEach(drawPath);
   S.planes.filter(p => p.st === 'air').forEach(p => drawPlane(p, now));
   for (const w of Object.values(S.warned)) sprite(IMG.warning, w.x, w.y - 10, 0, .42 + .04 * Math.sin(now / 90));
   for (const c of S.clouds) sprite(IMG[c.k], c.x, c.y, 0, 1, .9);
@@ -292,31 +333,139 @@ function render(now) {
   }
 }
 
-/* ---------- HUD and screens ---------- */
+/* ---------- screens ---------- */
+const PANELS = ['menu', 'help', 'settings', 'records', 'paused', 'over'];
+let back = 'menu';
+function panel(id) {
+  for (const p of PANELS) $(p).hidden = p !== id;
+  stage.dataset.mode = S.st;
+  if (id === 'settings') renderSettings();
+  if (id === 'records') renderRecords();
+  const first = id && $(id).querySelector('button');
+  if (first && matchMedia('(hover: hover)').matches) first.focus({preventScroll: true});
+}
 function stars(n) { return STARS.map(s => `<span class="${n >= s ? 'on' : ''}">★</span>`).join(''); }
 function hud() {
   $('landed').textContent = S.landed;
   $('combo').textContent = `Combo ×${S.combo} · ${S.score} pts`;
   $('combo').classList.toggle('hot', S.combo >= 3);
-  $('best').textContent = best;
+  $('best').textContent = Math.max(rec.best, S.score);
   $('prog').style.width = Math.min(100, S.landed / STARS[2] * 100) + '%';
-  $('stars').innerHTML = stars(S.landed);
+  const st = stars(S.landed);
+  if ($('stars').innerHTML !== st) $('stars').innerHTML = st;
 }
-function show(id, on) { $(id).hidden = !on; }
-function showOver() {
-  $('os').textContent = `You landed ${S.landed} aircraft and scored ${S.score} points.` + (S.score >= best && S.score ? ' New best!' : '');
+function showOver(newBest) {
+  $('ot').textContent = newBest ? 'New best score!' : 'Mid-air collision!';
+  $('os').textContent = `You landed ${S.landed} aircraft and scored ${S.score} points.`;
   $('ostars').innerHTML = stars(S.landed);
-  show('over', true);
+  panel('over');
 }
-function play() {
+function toMenu() {
+  S = fresh('menu'); fx = []; drawing = null;
+  panel('menu');
+}
+function newGame() {
   audio();
-  S = fresh(); S.st = 'play'; fx = [];
-  show('start', false); show('over', false); show('paused', false);
+  if (rec.games === 0 && !store.get('runwayRush.seenHelp', false)) { back = 'start'; panel('help'); return; }
+  S = fresh('play'); fx = []; drawing = null;
+  panel(null);
+  tryLandscape();
 }
 function pause(on) {
-  if (S.st !== 'play' && S.st !== 'pause') return;
-  S.st = on ? 'pause' : 'play'; drawing = null; show('paused', on);
+  if (on && S.st === 'play') { S.st = 'pause'; drawing = null; panel('paused'); }
+  else if (!on && S.st === 'pause' && !rotateNeeded()) { S.st = 'play'; panel(null); }
 }
+
+/* settings */
+function renderSettings() {
+  for (const k of ['sound', 'vibrate']) $('set-' + k).setAttribute('aria-pressed', settings[k]);
+  for (const b of document.querySelectorAll('#speed button')) b.setAttribute('aria-pressed', b.dataset.v === settings.speed);
+  $('ver').textContent = VERSION;
+  renderInstall();
+}
+function saveSettings() { store.set('runwayRush.settings', settings); renderSettings(); }
+$('set-sound').onclick = () => { settings.sound = !settings.sound; saveSettings(); audio(); tone(880, .1); };
+$('set-vibrate').onclick = () => { settings.vibrate = !settings.vibrate; saveSettings(); buzz(40); };
+for (const b of document.querySelectorAll('#speed button')) b.onclick = () => { settings.speed = b.dataset.v; saveSettings(); };
+$('reset').onclick = () => { $('reset').hidden = true; $('resetask').hidden = false; };
+$('resetno').onclick = () => { $('reset').hidden = false; $('resetask').hidden = true; };
+$('resetyes').onclick = () => {
+  Object.assign(rec, blankRec()); store.set('runwayRush.records', rec); store.set('runwayRush.best', 0);
+  $('reset').hidden = false; $('resetask').hidden = true; $('resetdone').hidden = false;
+  setTimeout(() => $('resetdone').hidden = true, 2500);
+};
+
+/* records */
+function renderRecords() {
+  const tiles = [['Best score', rec.best], ['Most landings', rec.mostLanded], ['Best combo', '×' + rec.bestCombo],
+    ['Stars', `${rec.stars} / 3`], ['Total landings', rec.total], ['Games played', rec.games]];
+  $('rtiles').innerHTML = tiles.map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+  $('rtop').innerHTML = rec.top.length
+    ? rec.top.map((r, i) => `<li><i>${i + 1}</i><b>${r.s} pts</b><span>${r.l} landed</span><em>${r.d}</em></li>`).join('')
+    : '<li class="none">No games yet. Your best five runs will show here.</li>';
+}
+
+/* ---------- install and updates ---------- */
+let installEvt = null, swReg = null, latest = null;
+const standalone = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; renderInstall(); });
+addEventListener('appinstalled', () => { installEvt = null; renderInstall(true); });
+function renderInstall(justInstalled) {
+  const b = $('install'), note = $('installnote');
+  if (justInstalled || standalone()) { b.disabled = true; b.textContent = 'Installed'; note.textContent = 'Runway Rush is installed on this device.'; }
+  else if (installEvt) { b.disabled = false; b.textContent = 'Install app'; note.textContent = 'Play full screen and offline, from your home screen.'; }
+  else if (isIOS) { b.disabled = true; b.textContent = 'Install app'; note.textContent = 'On iPhone and iPad: tap Share, then Add to Home Screen.'; }
+  else { b.disabled = true; b.textContent = 'Install app'; note.textContent = 'Not available here. Open the game in Chrome or Edge, or use your browser menu to install it.'; }
+}
+$('install').onclick = async () => {
+  if (!installEvt) return;
+  installEvt.prompt();
+  const r = await installEvt.userChoice.catch(() => null);
+  if (r?.outcome === 'accepted') installEvt = null;
+  renderInstall(r?.outcome === 'accepted');
+};
+const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+async function checkUpdates(quiet) {
+  if (!quiet) { $('upnote').textContent = 'Checking for updates…'; $('upgo').hidden = true; }
+  try {
+    const txt = await (await fetch('version.js?check=' + Date.now(), {cache: 'no-store'})).text();
+    latest = (txt.match(/RR_VERSION\s*=\s*'([^']+)'/) || [])[1] || null;
+    await swReg?.update().catch(() => {});
+    const avail = (latest && newer(latest, VERSION)) || !!(swReg?.waiting && navigator.serviceWorker.controller);
+    $('badge').hidden = !avail;
+    $('upgo').hidden = !avail;
+    if (avail) $('upnote').textContent = `Version ${latest && newer(latest, VERSION) ? latest : 'update'} is available.`;
+    else if (!quiet) $('upnote').textContent = `You have the latest version.`;
+  } catch (e) {
+    if (!quiet) $('upnote').textContent = "Couldn't check for updates. Are you online?";
+  }
+}
+$('upcheck').onclick = () => checkUpdates(false);
+$('upgo').onclick = async () => {
+  $('upnote').textContent = 'Updating…';
+  const w = swReg?.waiting;
+  if (w) { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload()); w.postMessage('skip'); return; }
+  try { for (const k of await caches.keys()) if (k.startsWith('runway-rush-')) await caches.delete(k); } catch (e) {}
+  await swReg?.unregister().catch(() => {});
+  location.reload();
+};
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => {
+    swReg = r;
+    r.addEventListener('updatefound', () => r.installing?.addEventListener('statechange', () => { if (r.waiting && navigator.serviceWorker.controller) checkUpdates(true); }));
+    checkUpdates(true);
+  }).catch(() => {});
+}
+
+/* ---------- orientation ---------- */
+const rotateNeeded = () => innerHeight > innerWidth && matchMedia('(pointer: coarse)').matches;
+function checkRotate() {
+  const need = rotateNeeded();
+  $('rotate').hidden = !need;
+  if (need && S) pause(true);
+}
+function tryLandscape() { try { screen.orientation?.lock?.('landscape').catch(() => {}); } catch (e) {} }
 
 /* ---------- input ---------- */
 function toMap(e) {
@@ -347,7 +496,7 @@ function addPoint(q) {
   const tg = T[TYPES[p.k].c];
   if (tg.kind === 'rw') {
     if (Math.hypot(q.x - tg.tx, q.y - tg.ty) < 36) {
-      const back = p.path[Math.max(0, p.path.length - 5)], from = p.path.length > 1 ? back : {x: p.x, y: p.y};
+      const from = p.path.length > 1 ? p.path[Math.max(0, p.path.length - 5)] : {x: p.x, y: p.y};
       const vx = q.x - from.x, vy = q.y - from.y, len = Math.hypot(vx, vy) || 1;
       if ((vx * tg.dx + vy * tg.dy) / len > .35) lock(p, tg);
     }
@@ -364,11 +513,28 @@ cv.addEventListener('pointermove', e => {
 const end = () => { drawing = null; };
 cv.addEventListener('pointerup', end);
 cv.addEventListener('pointercancel', end);
-$('play').onclick = play;
-$('again').onclick = play;
-$('pause').onclick = () => pause(S.st === 'play');
-$('resume').onclick = () => pause(false);
-addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Escape' || e.key === 'p') { e.preventDefault(); pause(S.st === 'play'); } });
+
+const on = (id, f) => $(id).addEventListener('click', f);
+on('newgame', newGame);
+on('opensettings', () => { back = 'menu'; panel('settings'); });
+on('openrecords', () => { back = 'menu'; panel('records'); });
+on('openhelp', () => { back = 'menu'; panel('help'); });
+on('helpgo', () => { store.set('runwayRush.seenHelp', true); if (back === 'start') { back = 'menu'; newGame(); } else panel(back); });
+for (const b of document.querySelectorAll('[data-back]')) b.addEventListener('click', () => panel(back));
+on('pause', () => pause(true));
+on('resume', () => pause(false));
+on('restart', () => { S = fresh('play'); fx = []; panel(null); });
+on('pmenu', toMenu);
+on('psettings', () => { back = 'paused'; panel('settings'); });
+on('again', () => { S = fresh('play'); fx = []; panel(null); });
+on('omenu', toMenu);
+addEventListener('keydown', e => {
+  if (e.key === ' ' || e.key === 'p' || e.key === 'P') { if (S.st === 'play' || S.st === 'pause') { e.preventDefault(); pause(S.st === 'play'); } }
+  if (e.key === 'Escape') {
+    if (S.st === 'play') pause(true);
+    else if (!$('settings').hidden || !$('records').hidden || (!$('help').hidden && back !== 'start')) panel(back);
+  }
+});
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 
 /* ---------- loop ---------- */
@@ -378,13 +544,16 @@ function resize() {
   stage.style.width = W * scale + 'px'; stage.style.height = H * scale + 'px';
   stage.style.setProperty('--s', scale);
   cv.width = Math.round(W * scale * dpr); cv.height = Math.round(H * scale * dpr);
+  checkRotate();
 }
 addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 200));
 
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (S.st === 'play') update(dt);
+  const sp = S.demo ? 1 : SPEEDS[settings.speed] || 1;
+  if (S.st === 'play' || S.st === 'menu') update(dt * sp);
   if (S.st !== 'pause') {
     for (const c of S.clouds) { c.x += c.v * dt; if (c.x > W + 160) { c.x = -260; c.y = rnd(-20, H - 140); } }
     fx = fx.filter(f => (f.t += dt) < f.life);
@@ -395,15 +564,17 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-if (location.search.includes('debug')) window.__rr = {get S() { return S; }, T, W, H};
+if (location.search.includes('debug')) window.__rr = {get S() { return S; }, T, W, H, rec, settings};
 const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 function start(saved) {
-  S = saved && saved.planes ? saved : fresh();
-  if (S.st === 'play') S.st = 'pause';
+  if (saved && saved.planes && saved.st !== 'menu') { S = saved; if (S.st === 'play') S.st = 'pause'; }
+  else S = fresh('menu');
   window.claude?.hot?.snapshot?.(() => S);
-  show('start', S.st === 'start'); show('paused', S.st === 'pause'); if (S.st === 'over') showOver();
+  panel(S.st === 'menu' ? 'menu' : S.st === 'pause' ? 'paused' : null);
+  if (S.st === 'over') showOver(false);
   resize(); hud(); requestAnimationFrame(frame);
 }
+$('vermenu').textContent = 'v' + VERSION;
 Promise.all([load('assets/map.jpg').then(i => MAP = i),
   ...SPRITES.map(n => load(`assets/sprites/${n}.png`).then(i => { IMG[n] = i; SH[n] = silhouette(i); })),
   document.fonts?.load('700 20px Fredoka').catch(() => {})])

@@ -14,6 +14,19 @@ python3 -m http.server
 
 then open http://localhost:8000.
 
+## Menu, settings and records
+
+- The main menu has **New game**, **Settings**, **Records** and **How to play**, with planes landing by themselves in the background.
+- **Settings:** sound, vibration, game speed (relaxed, normal, fast), the version number, **Check for updates**, **Install app** and resetting records.
+- **Records:** best score, most landings, best combo, stars, total landings, games played, and your top five runs. Everything is saved in the browser.
+- On a phone held upright, the game asks you to turn it sideways.
+
+## Install and updates
+
+The game is a Progressive Web App: `manifest.webmanifest` and `sw.js` let it be installed to the home screen and played offline. Installing needs HTTPS (GitHub Pages works) and a browser that supports it: Chrome or Edge on Android and desktop. On iPhone and iPad, use Share → Add to Home Screen.
+
+To release a new version, change the number in `version.js`. Players who tap **Check for updates** see the new version and an **Update now** button, which switches to it and reloads. Installed copies notice by themselves the next time they open.
+
 ## How to play
 
 | Aircraft | Lands on |
@@ -39,7 +52,10 @@ then open http://localhost:8000.
 
 | Path | What it is |
 | --- | --- |
-| `index.html` | Page, HUD and screens |
+| `index.html` | Page, HUD, menu and screens |
+| `version.js` | The app version, used by the page and the service worker |
+| `sw.js`, `manifest.webmanifest` | Offline cache and install details |
+| `icons/` | App icons (`tools/icon.html` is the source, `tools/make_icons.js` renders it) |
 | `js/game.js` | Game logic and drawing |
 | `assets/map.jpg` | Island airport map |
 | `assets/sprites/` | Aircraft, buildings and effects, cut out with transparency |

@@ -4,84 +4,220 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Runway Rush</title>
-<meta name="claude:search" content="Runway Rush is a casual top-down airport game on a bright cartoon island. Draw a dotted path with your finger or mouse from each arriving plane to the runway of its colour: red jets to the long runway, yellow propeller planes to the short runway and blue helicopters to the helipad. Keep planes apart, chain landings for combos and earn up to three stars. Similar to line-drawing air traffic control games.">
+<meta name="claude:search" content="Runway Rush is a casual top-down airport game on a bright cartoon island. Draw a dotted path from each arriving plane to the runway of its colour: red jets to the long runway, yellow propeller planes to the short runway and blue helicopters to the helipad. It has a main menu with new game, settings and records, combos and stars, and can be installed as an app. Similar to line-drawing air traffic control games.">
+<meta name="theme-color" content="#7cc95a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Runway Rush">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--ink:#26324a;--dim:#7a8597;--red:#ff5a4a;--yel:#ffc82e;--blue:#3aa0ff;--org:#ff8a3d;--grass:#7cc95a}
+:root{color-scheme:light;--ink:#26324a;--dim:#6b7689;--red:#ff5a4a;--redd:#c9392b;--yel:#ffc82e;--blue:#3aa0ff;--org:#ff8a3d;--grass:#7cc95a;--soft:#f1f5f8}
+:root[data-theme]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:var(--grass);color:var(--ink);font:600 16px/1.3 Fredoka,system-ui,sans-serif;display:grid;place-items:center;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-#stage{position:relative;--s:1;width:100vw;height:56.25vw}
+#stage{position:relative;--s:1;width:100vw;height:56.25vw;overflow:hidden}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
-.u{font-size:calc(var(--s)*22px)}
+.u{font-size:max(11px,calc(var(--s)*22px))}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+
+/* HUD */
+.hud[hidden],[data-mode=menu] .hud{display:none}
 .pill{position:absolute;display:flex;align-items:center;gap:.4em;background:#fff;border-radius:999px;padding:.25em .9em .25em .3em;box-shadow:0 .15em 0 rgba(0,0,0,.08);pointer-events:none}
 #lp{top:.8em;left:.8em}
 #lp i{width:2.2em;height:2.2em;border-radius:50%;background:var(--red);display:grid;place-items:center}
-#lp i img{width:1.6em;transform:rotate(0deg);filter:brightness(0) invert(1)}
+#lp i img{width:1.6em;filter:brightness(0) invert(1)}
 #lp b{font-size:1.7em;line-height:1}
-#lp span{color:var(--dim)}
+#lp span,#bp span{color:var(--dim)}
 #combo{position:absolute;top:3.9em;left:.8em;background:var(--org);color:#fff;border-radius:999px;padding:.3em .9em;pointer-events:none;transition:transform .2s}
 #combo.hot{transform:scale(1.12)}
 #bp{top:.8em;right:calc(1.4em + max(44px,2.5em));padding:.5em 1em}
-#bp span{color:var(--dim)}
-#pause{position:absolute;top:.75em;right:.8em;width:2.5em;height:2.5em;border-radius:50%;border:0;background:#fff;display:grid;place-items:center;cursor:pointer;box-shadow:0 .15em 0 rgba(0,0,0,.08);min-width:44px;min-height:44px}
+#pause{position:absolute;top:.75em;right:.8em;width:2.5em;height:2.5em;min-width:44px;border-radius:50%;border:0;background:#fff;display:grid;place-items:center;box-shadow:0 .15em 0 rgba(0,0,0,.08)}
 #pause i{display:block;width:.9em;height:1em;border-left:.3em solid var(--ink);border-right:.3em solid var(--ink)}
 #prg{left:50%;bottom:.7em;transform:translateX(-50%);padding:.35em 1em;gap:.7em}
 #prg .bar{position:relative;width:8em;height:.55em;border-radius:1em;background:#e3e8ee}
 #prog{position:absolute;inset:0 auto 0 0;border-radius:1em;background:#59c94a;width:0}
-#stars span{color:#d5dbe2}#stars span.on,#ostars span.on{color:var(--yel)}
-.screen{position:absolute;inset:0;display:grid;place-items:center;background:rgba(30,60,40,.35);padding:1em}
+.stars span{color:#d5dbe2}.stars span.on{color:var(--yel)}
+
+/* buttons */
+.btn{display:flex;align-items:center;justify-content:center;gap:.5em;border:0;border-radius:999px;padding:.45em 1.4em;background:#fff;color:var(--ink);box-shadow:0 .2em 0 #c9d1da;font-weight:700}
+.btn:active{transform:translateY(.1em);box-shadow:0 .1em 0 #c9d1da}
+.btn.go{background:var(--red);color:#fff;box-shadow:0 .2em 0 var(--redd)}
+.btn.go:active{box-shadow:0 .1em 0 var(--redd)}
+.btn.sm{font-size:.85em;padding:.35em 1.1em}
+.btn:disabled{opacity:.5;cursor:default;transform:none}
+.link{background:none;border:0;color:#fff;text-decoration:underline;text-underline-offset:.2em;padding:.2em .4em;font-weight:600}
+
+/* main menu */
+#menu{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,21em) 1fr;background:linear-gradient(90deg,rgba(18,52,32,.72),rgba(18,52,32,.35) 45%,rgba(18,52,32,0) 70%)}
+#menu[hidden]{display:none}
+.mcol{display:flex;flex-direction:column;justify-content:center;gap:.55em;padding:1em 1.4em 1em max(1.6em,env(safe-area-inset-left))}
+.logo{display:flex;align-items:center;gap:.7em;margin-bottom:.4em}
+.logo img{width:4.6em;height:4.6em;border-radius:1.05em;box-shadow:0 .25em .6em rgba(0,0,0,.25)}
+.logo h1{margin:0;font-size:2.4em;line-height:1;color:#fff;text-shadow:0 .08em 0 rgba(0,0,0,.25)}
+.logo h1 em{display:block;font-style:normal;color:var(--yel)}
+.tag{margin:0 0 .5em;color:#eaf6e2;font-weight:500}
+.mcol .btn{width:100%;font-size:1.15em;position:relative}
+.mcol .btn.go{font-size:1.35em;padding:.5em 1.4em}
+#badge{position:absolute;right:.9em;background:var(--red);color:#fff;font-size:.6em;border-radius:999px;padding:.15em .6em}
+.foot{display:flex;justify-content:space-between;align-items:center;color:#d9ecd0;font-size:.8em;margin-top:.2em}
+
+/* panels */
+.screen{position:absolute;inset:0;display:grid;place-items:center;background:rgba(18,52,32,.45);padding:.8em}
 .screen[hidden]{display:none}
-.card{background:#fff;border-radius:1.2em;padding:1.2em 1.6em 1.4em;max-width:30em;width:100%;text-align:center;box-shadow:0 .3em 0 rgba(0,0,0,.1)}
-h1{font-size:2.6em;line-height:1.05;margin:0 0 .2em;font-weight:700}
-h1 em{font-style:normal;color:var(--red)}
-h2{font-size:2em;line-height:1.05;margin:0 0 .2em}
+.card{background:#fff;border-radius:1.2em;padding:1em 1.4em 1.2em;width:min(30em,100%);max-height:100%;overflow:auto;box-shadow:0 .3em 0 rgba(0,0,0,.12);text-align:center}
+.card.wide{width:min(34em,100%);text-align:left}
+.card h2{font-size:1.8em;line-height:1.05;margin:0 0 .3em}
+.card h3{font-size:.95em;color:var(--dim);margin:.9em 0 .4em;font-weight:600}
 .card p{margin:.2em 0 .8em;color:var(--dim);font-weight:500}
+.head{display:flex;align-items:center;justify-content:space-between;gap:.6em;margin-bottom:.2em}
+.head h2{margin:0}
+.row{display:flex;flex-wrap:wrap;gap:.5em;justify-content:center}
 .legend{display:grid;gap:.4em;margin:.6em 0 1em;text-align:left}
-.legend div{display:grid;grid-template-columns:3em minmax(0,1fr);align-items:center;gap:.6em;background:#f3f6f9;border-radius:.8em;padding:.3em .6em}
+.legend div{display:grid;grid-template-columns:3em minmax(0,1fr);align-items:center;gap:.6em;background:var(--soft);border-radius:.8em;padding:.3em .6em}
 .legend img{width:2.6em;justify-self:center}
-.legend b.r{color:var(--red)}.legend b.y{color:#e0a400}.legend b.b{color:var(--blue)}
-button.go{font:700 1.2em Fredoka,sans-serif;color:#fff;background:var(--red);border:0;border-radius:999px;padding:.5em 2em;min-height:44px;cursor:pointer;box-shadow:0 .2em 0 #c9392b}
-button.go:active{transform:translateY(.1em);box-shadow:0 .1em 0 #c9392b}
-button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-#ostars{font-size:2.4em;letter-spacing:.1em;color:#d5dbe2;margin:.1em 0 .3em}
+.legend b.r{color:var(--red)}.legend b.y{color:#d79b00}.legend b.b{color:var(--blue)}
+#ostars{font-size:2.4em;letter-spacing:.1em;margin:.1em 0 .2em}
+
+/* settings */
+.set{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.3em 1em;padding:.35em 0;border-bottom:1px solid #e8edf2}
+.set small{display:block;color:var(--dim);font-weight:500;font-size:.78em}
+.sw{width:3.2em;min-width:52px;height:1.8em;min-height:32px;border-radius:999px;border:0;background:#cfd6de;position:relative;padding:0}
+.sw::after{content:"";position:absolute;top:50%;left:.2em;width:1.4em;height:1.4em;min-width:24px;min-height:24px;border-radius:50%;background:#fff;transform:translateY(-50%);transition:left .15s;box-shadow:0 .1em .2em rgba(0,0,0,.2)}
+.sw[aria-pressed=true]{background:#59c94a}
+.sw[aria-pressed=true]::after{left:calc(100% - max(24px,1.4em) - .2em)}
+.seg{display:flex;background:var(--soft);border-radius:999px;padding:.15em}
+.seg button{border:0;background:none;border-radius:999px;padding:.2em .8em;font-size:.85em;color:var(--dim);min-height:36px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 .1em .2em rgba(0,0,0,.12)}
+.app{background:var(--soft);border-radius:.9em;padding:.6em .8em;display:grid;gap:.5em}
+.app .line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6em;align-items:center}
+.app small{display:block;color:var(--dim);font-weight:500;font-size:.78em}
+.ver{font-size:1.1em}
+.danger{color:var(--redd)}
+
+/* records */
+#rtiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5em}
+#rtiles div{background:var(--soft);border-radius:.8em;padding:.45em .6em}
+#rtiles b{display:block;font-size:1.6em;line-height:1.1}
+#rtiles div:first-child b{color:var(--red)}
+#rtiles span{color:var(--dim);font-size:.8em;font-weight:500}
+#rtop{list-style:none;margin:0;padding:0}
+#rtop li{display:grid;grid-template-columns:1.6em minmax(0,1fr) auto auto;gap:.8em;align-items:center;padding:.35em .2em;border-bottom:1px solid #e8edf2}
+#rtop li i{font-style:normal;width:1.5em;height:1.5em;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:.85em}
+#rtop li:first-child i{background:var(--yel)}
+#rtop span,#rtop em{color:var(--dim);font-style:normal;font-weight:500;font-size:.85em}
+#rtop li.none{display:block;color:var(--dim);font-weight:500}
+
 #loading{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--s)*28px);color:#fff}
-#rotate{display:none}
-@media (orientation:portrait) and (max-width:700px){
- #rotate{display:grid;position:fixed;inset:auto 0 0 0;padding:14px;text-align:center;background:#fff;color:var(--ink);font-size:16px}
-}
-@media (prefers-reduced-motion:reduce){#combo{transition:none}}
+
+/* rotate prompt */
+#rotate{position:fixed;inset:0;z-index:9;display:grid;place-items:center;align-content:center;gap:18px;padding:24px;text-align:center;background:linear-gradient(160deg,#8ed566,#5bb043);color:#fff}
+#rotate[hidden]{display:none}
+#rotate img{width:88px;height:88px;border-radius:20px;box-shadow:0 6px 16px rgba(0,0,0,.2)}
+#rotate h2{margin:0;font-size:28px;line-height:1.1}
+#rotate p{margin:0;font-size:17px;font-weight:500;max-width:18em}
+.phone{width:56px;height:92px;border:5px solid #fff;border-radius:12px;position:relative;animation:turn 2.4s ease-in-out infinite;margin:10px 0}
+.phone::after{content:"";position:absolute;left:50%;bottom:5px;width:12px;height:4px;margin-left:-6px;border-radius:2px;background:#fff}
+@keyframes turn{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){.phone{animation:none;transform:rotate(-90deg)}#combo{transition:none}.sw::after{transition:none}}
 </style>
 </head>
 <body>
-<div id="stage">
+<div id="stage" data-mode="menu">
  <canvas id="cv" aria-label="Airport map. Draw a path from a plane to its runway."></canvas>
  <div class="u">
-  <div class="pill" id="lp"><i><img src="assets/sprites/jet_red.png" alt=""></i><b id="landed">0</b><span>landed</span></div>
-  <div id="combo">Combo ×1 · 0 pts</div>
-  <div class="pill" id="bp"><span>Best</span><b id="best">0</b></div>
-  <button id="pause" aria-label="Pause"><i></i></button>
-  <div class="pill" id="prg"><b>Sunny Isle</b><div class="bar"><i id="prog"></i></div><span id="stars"></span></div>
+  <div class="hud">
+   <div class="pill" id="lp"><i><img src="assets/sprites/jet_red.png" alt=""></i><b id="landed">0</b><span>landed</span></div>
+   <div id="combo">Combo ×1 · 0 pts</div>
+   <div class="pill" id="bp"><span>Best</span><b id="best">0</b></div>
+   <button id="pause" aria-label="Pause"><i></i></button>
+   <div class="pill" id="prg"><b>Sunny Isle</b><div class="bar"><i id="prog"></i></div><span id="stars" class="stars"></span></div>
+  </div>
 
-  <div class="screen" id="start">
+  <div id="menu">
+   <div class="mcol">
+    <div class="logo"><img src="icons/icon-192.png" alt=""><h1>Runway <em>Rush</em></h1></div>
+    <p class="tag">Draw the paths. Land them all on Sunny Isle.</p>
+    <button class="btn go" id="newgame">New game</button>
+    <button class="btn" id="opensettings">Settings <span id="badge" hidden>Update</span></button>
+    <button class="btn" id="openrecords">Records</button>
+    <div class="foot"><button class="link" id="openhelp">How to play</button><span id="vermenu"></span></div>
+   </div>
+  </div>
+
+  <div class="screen" id="help" hidden>
    <div class="card">
-    <h1>Runway <em>Rush</em></h1>
-    <p>Draw a path from each plane to the runway of its colour. Don't let them touch!</p>
+    <h2>How to play</h2>
+    <p>Press on a plane and draw a path to the runway of its colour. Don't let planes touch!</p>
     <div class="legend">
      <div><img src="assets/sprites/jet_red.png" alt="Red jet"><span><b class="r">Red jets</b> land on the long runway, from its red end</span></div>
      <div><img src="assets/sprites/prop_yellow.png" alt="Yellow propeller plane"><span><b class="y">Yellow planes</b> land on the short runway, from its yellow end</span></div>
      <div><img src="assets/sprites/heli_blue.png" alt="Blue helicopter"><span><b class="b">Blue helicopters</b> land on the helipad</span></div>
     </div>
-    <button class="go" id="play">Play</button>
+    <button class="btn go" id="helpgo">Got it</button>
    </div>
   </div>
-  <div class="screen" id="paused" hidden><div class="card"><h2>Paused</h2><p>Take a breath, the planes will wait.</p><button class="go" id="resume">Resume</button></div></div>
-  <div class="screen" id="over" hidden><div class="card"><h2>Mid-air collision!</h2><div id="ostars"></div><p id="os"></p><button class="go" id="again">Play again</button></div></div>
+
+  <div class="screen" id="settings" hidden>
+   <div class="card wide">
+    <div class="head"><h2>Settings</h2><button class="btn sm" data-back>Back</button></div>
+    <div class="set"><span>Sound<small>Chimes, landings and warnings</small></span><button class="sw" id="set-sound" aria-label="Sound"></button></div>
+    <div class="set"><span>Vibration<small>Buzz on landings and near misses, on phones that support it</small></span><button class="sw" id="set-vibrate" aria-label="Vibration"></button></div>
+    <div class="set"><span>Game speed<small>How fast the planes fly</small></span>
+     <div class="seg" id="speed" role="group" aria-label="Game speed"><button data-v="relaxed">Relaxed</button><button data-v="normal">Normal</button><button data-v="fast">Fast</button></div></div>
+    <h3>App</h3>
+    <div class="app">
+     <div class="line"><span>Version <b class="ver" id="ver"></b><small id="upnote">Check whether a newer version is out.</small></span>
+      <div class="row"><button class="btn sm" id="upcheck">Check for updates</button><button class="btn sm go" id="upgo" hidden>Update now</button></div></div>
+     <div class="line"><span>Install<small id="installnote"></small></span><button class="btn sm go" id="install" disabled>Install app</button></div>
+    </div>
+    <h3>Records</h3>
+    <div class="row" style="justify-content:flex-start;align-items:center">
+     <button class="btn sm" id="reset">Reset records</button>
+     <span id="resetask" hidden>Delete all scores and stats? <button class="btn sm go" id="resetyes">Delete</button> <button class="btn sm" id="resetno">Keep</button></span>
+     <span id="resetdone" class="danger" hidden>Records cleared.</span>
+    </div>
+   </div>
+  </div>
+
+  <div class="screen" id="records" hidden>
+   <div class="card wide">
+    <div class="head"><h2>Records</h2><button class="btn sm" data-back>Back</button></div>
+    <div id="rtiles"></div>
+    <h3>Top runs</h3>
+    <ol id="rtop"></ol>
+   </div>
+  </div>
+
+  <div class="screen" id="paused" hidden>
+   <div class="card">
+    <h2>Paused</h2><p>The planes will wait for you.</p>
+    <div class="row"><button class="btn go" id="resume">Resume</button><button class="btn" id="restart">Restart</button><button class="btn" id="psettings">Settings</button><button class="btn" id="pmenu">Main menu</button></div>
+   </div>
+  </div>
+
+  <div class="screen" id="over" hidden>
+   <div class="card">
+    <h2 id="ot">Mid-air collision!</h2><div id="ostars" class="stars"></div><p id="os"></p>
+    <div class="row"><button class="btn go" id="again">Play again</button><button class="btn" id="omenu">Main menu</button></div>
+   </div>
+  </div>
  </div>
  <div id="loading">Loading…</div>
 </div>
-<div id="rotate">Turn your phone sideways for a bigger airport.</div>
+<div id="rotate" hidden>
+ <img src="icons/icon-192.png" alt="">
+ <div class="phone" aria-hidden="true"></div>
+ <h2>Turn your device</h2>
+ <p>Runway Rush plays in landscape. Rotate your phone sideways to see the whole airport.</p>
+</div>
+<script src="version.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>
