@@ -17,10 +17,30 @@ const MAPS = {
     yellow: {kind: 'rw',  cx: 402,  cy: 268, dx: 0.503,  dy: 0.864, L: 155, w: 21, tx: 343, ty: 165},
     blue:   {kind: 'pad', cx: 1116, cy: 204, r: 46, tx: 1116, ty: 204},
   }},
+  // Snowcap Peaks has its runways in the same places as Sunny Isle.
+  snow: {name: 'Snowcap Peaks', img: 'assets/map-snow.jpg', T: {
+    red:    {kind: 'rw',  cx: 691,  cy: 364, dx: -0.857, dy: 0.516, L: 330, w: 29, tx: 936, ty: 216},
+    yellow: {kind: 'rw',  cx: 402,  cy: 268, dx: 0.503,  dy: 0.864, L: 155, w: 21, tx: 343, ty: 165},
+    blue:   {kind: 'pad', cx: 1116, cy: 204, r: 46, tx: 1116, ty: 204},
+  }},
+  // Twin Coast: parallel red and orange runways.
+  twin: {name: 'Twin Coast', img: 'assets/map-twin.jpg', T: {
+    red:    {kind: 'rw',  cx: 567,  cy: 272, dx: -0.856, dy: 0.517, L: 339, w: 29, tx: 818, ty: 120},
+    orange: {kind: 'rw',  cx: 691,  cy: 364, dx: -0.857, dy: 0.516, L: 330, w: 29, tx: 936, ty: 216},
+    yellow: {kind: 'rw',  cx: 358,  cy: 193, dx: 0.5,    dy: 0.866, L: 112, w: 21, tx: 315, ty: 119},
+    blue:   {kind: 'pad', cx: 1116, cy: 204, r: 46, tx: 1116, ty: 204},
+  }},
+  // Valley Cross: the orange runway crosses the red one.
+  cross: {name: 'Valley Cross', img: 'assets/map-cross.jpg', T: {
+    red:    {kind: 'rw',  cx: 691,  cy: 364, dx: -0.857, dy: 0.516, L: 330, w: 29, tx: 936, ty: 216},
+    orange: {kind: 'rw',  cx: 614,  cy: 278, dx: -0.547, dy: -0.837, L: 253, w: 29, tx: 729, ty: 454},
+    yellow: {kind: 'rw',  cx: 402,  cy: 268, dx: 0.503,  dy: 0.864, L: 155, w: 21, tx: 343, ty: 165},
+    blue:   {kind: 'pad', cx: 1116, cy: 204, r: 46, tx: 1116, ty: 204},
+  }},
 };
-const COL = {red: '#ff5a4a', yellow: '#ffc82e', blue: '#3aa0ff'};
-const CNAME = {red: 'Red', yellow: 'Yellow', blue: 'Blue'};
-const MAPIMG = {}, LIGHTS = {};
+const COL = {red: '#ff5a4a', yellow: '#ffc82e', blue: '#3aa0ff', orange: '#ff8a3d'};
+const CNAME = {red: 'Red', yellow: 'Yellow', blue: 'Blue', orange: 'Orange'};
+const MAPIMG = {}, LIGHTS = {}, MAPLOAD = {};
 let T = MAPS.sunny.T, MAP = null, mapId = 'sunny';
 
 // Aircraft: colour (which target), speed in map px/s, draw scale, spawn weight.
@@ -30,10 +50,15 @@ const TYPES = {
   prop_yellow:     {c: 'yellow', sp: 34, sc: .5,  w: 22},
   seaplane_yellow: {c: 'yellow', sp: 30, sc: .5,  w: 10},
   heli_blue:       {c: 'blue',   sp: 27, sc: .72, w: 24},
+  jet_orange:      {c: 'orange', sp: 43, sc: .5,  w: 24},
+  prop_orange:     {c: 'orange', sp: 33, sc: .5,  w: 14},
 };
 const SPRITES = [...Object.keys(TYPES), 'cloud_s', 'cloud_m', 'cloud_l', 'smoke_1', 'smoke_2', 'smoke_3',
   'ring_warn', 'warning', 'sparkle', 'confetti'];
-const ALL = Object.keys(TYPES), BASIC = ['jet_red', 'prop_yellow', 'heli_blue'];
+const BASIC = ['jet_red', 'prop_yellow', 'heli_blue'];
+const R3 = ['jet_red', 'heavy_red', 'prop_yellow', 'seaplane_yellow', 'heli_blue'];  // airports without an orange runway
+const ALL4 = [...R3, 'jet_orange', 'prop_orange'];
+const ORANGE1 = ['jet_red', 'jet_orange', 'prop_yellow', 'heli_blue'];
 const STARS = [20, 40, 60];           // endless mode: stars at these landing counts
 const EXPRESS_T = 28;                 // seconds an express flight has to land
 const SPEEDS = [1, 2, .5];            // the corner speed button cycles through these
@@ -44,20 +69,36 @@ const SPDMUL = {1: 1, 2: 1.5, .5: .5}; // points and coins earned at each speed
 // gap: seconds between arrivals, from the start to the end of the level.
 // sp: speed factor. ex: share of express flights. wx: weather.
 const LEVELS = [
-  {name: 'First Flights', goal: 8,  types: ['jet_red', 'prop_yellow'], cap: 2, gap: [6.5, 5], sp: .9, ex: 0, wx: 'day', tip: 'Red jets land on the long runway, yellow planes on the short one.'},
-  {name: 'Chopper Day',   goal: 12, types: BASIC, cap: 3, gap: [6.5, 4.8], sp: .95,  ex: 0,   wx: 'day',   tip: 'Blue helicopters join in. They land on the helipad, from any side.'},
-  {name: 'Express Mail',  goal: 14, types: BASIC, cap: 3, gap: [6, 4.4],   sp: 1,    ex: .3,  wx: 'day',   tip: 'Planes with a gold ring are express flights. Land them before the ring runs out for 20 bonus coins.'},
-  {name: 'Golden Hour',   goal: 16, types: BASIC, cap: 3, gap: [5.8, 4],   sp: 1,    ex: .2,  wx: 'dusk',  tip: 'Traffic picks up as the sun goes down.'},
-  {name: 'Heavy Metal',   goal: 18, types: ALL,   cap: 3, gap: [5.6, 3.8], sp: 1,    ex: .2,  wx: 'day',   tip: 'Big red wide-bodies and yellow seaplanes arrive. Wide-bodies need extra room.'},
-  {name: 'Rain Check',    goal: 20, types: ALL,   cap: 4, gap: [5.4, 3.6], sp: 1.05, ex: .2,  wx: 'rain',  tip: 'Rain makes the island harder to read. Watch the arrival markers.'},
-  {name: 'Night Shift',   goal: 20, types: ALL,   cap: 4, gap: [5.2, 3.5], sp: 1.05, ex: .25, wx: 'night', tip: 'Only the runway lights are on. Follow the planes by their navigation lights.'},
-  {name: 'Pea Soup',      goal: 22, types: ALL,   cap: 4, gap: [5.2, 3.4], sp: 1.05, ex: .25, wx: 'fog',   tip: 'Fog banks drift across the island and hide the planes inside them.'},
-  {name: 'Rush Hour',     goal: 28, types: ALL,   cap: 5, gap: [4.4, 2.8], sp: 1.1,  ex: .25, wx: 'dusk',  tip: 'Everyone wants to land at once.'},
-  {name: 'Thunder Night', goal: 26, types: ALL,   cap: 5, gap: [4.6, 3],   sp: 1.1,  ex: .3,  wx: 'storm', tip: 'Rain, darkness and lightning. Keep calm and keep them apart.'},
-  {name: 'Fog Express',   goal: 28, types: ALL,   cap: 5, gap: [4.4, 2.8], sp: 1.15, ex: .4,  wx: 'fog',   tip: 'Lots of express flights, hidden in the fog.'},
-  {name: 'Grand Finale',  goal: 36, types: ALL,   cap: 5, gap: [4, 2.5],   sp: 1.2,  ex: .3,  wx: 'storm', tip: 'The busiest day Sunny Isle has ever seen.'},
-].map(l => ({map: 'sunny', ...l, s2: Math.round(l.goal * 1.4) * 10, s3: Math.round(l.goal * 2.2) * 10}));
-const WXNAME = {day: 'Clear skies', dusk: 'Dusk', rain: 'Rain', night: 'Night', fog: 'Fog', storm: 'Thunderstorm'};
+  // Sunny Isle
+  {map: 'sunny', name: 'First Flights', goal: 8,  types: ['jet_red', 'prop_yellow'], cap: 2, gap: [6.5, 5], sp: .9, ex: 0, wx: 'day', tip: 'Red jets land on the long runway, yellow planes on the short one.'},
+  {map: 'sunny', name: 'Chopper Day',   goal: 12, types: BASIC, cap: 3, gap: [6.5, 4.8], sp: .95,  ex: 0,   wx: 'day',   tip: 'Blue helicopters join in. They land on the helipad, from any side.'},
+  {map: 'sunny', name: 'Express Mail',  goal: 14, types: BASIC, cap: 3, gap: [6, 4.4],   sp: 1,    ex: .3,  wx: 'day',   tip: 'Planes with a gold ring are express flights. Land them before the ring runs out for 20 bonus coins.'},
+  {map: 'sunny', name: 'Golden Hour',   goal: 16, types: BASIC, cap: 3, gap: [5.8, 4],   sp: 1,    ex: .2,  wx: 'dusk',  tip: 'Traffic picks up as the sun goes down.'},
+  {map: 'sunny', name: 'Heavy Metal',   goal: 18, types: R3,    cap: 3, gap: [5.6, 3.8], sp: 1,    ex: .2,  wx: 'day',   tip: 'Big red wide-bodies and yellow seaplanes arrive. Wide-bodies need extra room.'},
+  {map: 'sunny', name: 'Rain Check',    goal: 20, types: R3,    cap: 4, gap: [5.4, 3.6], sp: 1.05, ex: .2,  wx: 'rain',  tip: 'Rain makes the island harder to read. Watch the arrival markers.'},
+  // Snowcap Peaks
+  {map: 'snow',  name: 'Fresh Powder',  goal: 16, types: R3,    cap: 3, gap: [5.6, 3.8], sp: 1,    ex: .2,  wx: 'snow',  tip: 'Welcome to Snowcap Peaks. The runways are where you know them, but the snow never stops.'},
+  {map: 'snow',  name: 'Ski Shuttle',   goal: 18, types: R3,    cap: 4, gap: [5.4, 3.6], sp: 1.05, ex: .25, wx: 'day',   tip: 'A sunny day on the slopes, and everybody is flying in.'},
+  {map: 'snow',  name: 'Alpine Night',  goal: 20, types: R3,    cap: 4, gap: [5.2, 3.5], sp: 1.05, ex: .25, wx: 'night', tip: 'Night in the mountains. Follow the planes by their navigation lights.'},
+  {map: 'snow',  name: 'Whiteout',      goal: 20, types: R3,    cap: 4, gap: [5.2, 3.4], sp: 1.05, ex: .25, wx: 'fog',   tip: 'Fog fills the valley and hides the planes inside it.'},
+  {map: 'snow',  name: 'Avalanche Rush', goal: 26, types: R3,   cap: 5, gap: [4.6, 3],   sp: 1.1,  ex: .25, wx: 'snow',  tip: 'The whole ski resort is leaving at once.'},
+  {map: 'snow',  name: 'Blizzard',      goal: 26, types: R3,    cap: 5, gap: [4.6, 3],   sp: 1.1,  ex: .3,  wx: 'blizzard', tip: 'A snowstorm at night. Keep calm and keep them apart.'},
+  // Twin Coast
+  {map: 'twin',  name: 'Twin Runways',  goal: 16, types: ORANGE1, cap: 3, gap: [5.8, 4], sp: 1,    ex: .15, wx: 'day',   tip: 'Orange planes land on the orange runway, right beside the red one. Don\'t mix them up!'},
+  {map: 'twin',  name: 'Side by Side',  goal: 20, types: ALL4,  cap: 4, gap: [5.4, 3.6], sp: 1.05, ex: .2,  wx: 'dusk',  tip: 'Orange propeller planes and every other type join in.'},
+  {map: 'twin',  name: 'Sea Breeze',    goal: 22, types: ALL4,  cap: 4, gap: [5.2, 3.4], sp: 1.1,  ex: .25, wx: 'rain',  tip: 'Rain rolls in from the sea.'},
+  {map: 'twin',  name: 'Harbour Lights', goal: 22, types: ALL4, cap: 4, gap: [5, 3.3],   sp: 1.1,  ex: .25, wx: 'night', tip: 'Two long rows of runway lights. Pick the right one.'},
+  {map: 'twin',  name: 'Coastal Fog',   goal: 24, types: ALL4,  cap: 5, gap: [4.8, 3.1], sp: 1.1,  ex: .3,  wx: 'fog',   tip: 'Sea fog hides the planes on the way in.'},
+  {map: 'twin',  name: 'Storm Front',   goal: 28, types: ALL4,  cap: 5, gap: [4.4, 2.8], sp: 1.15, ex: .3,  wx: 'storm', tip: 'A thunderstorm over the coast.'},
+  // Valley Cross
+  {map: 'cross', name: 'Crossroads',    goal: 18, types: ORANGE1, cap: 3, gap: [5.6, 3.8], sp: 1.05, ex: .2, wx: 'day', tip: 'The red and orange runways cross. Time your landings so planes don\'t meet over the X.'},
+  {map: 'cross', name: 'X Marks the Spot', goal: 22, types: ALL4, cap: 4, gap: [5.2, 3.4], sp: 1.1, ex: .25, wx: 'dusk', tip: 'Busier traffic over the crossing.'},
+  {map: 'cross', name: 'Valley Rain',   goal: 24, types: ALL4,  cap: 4, gap: [5, 3.2],   sp: 1.1,  ex: .25, wx: 'rain',  tip: 'Rain over the valley.'},
+  {map: 'cross', name: 'Night Cross',   goal: 24, types: ALL4,  cap: 5, gap: [4.8, 3.1], sp: 1.15, ex: .3,  wx: 'night', tip: 'Two runways cross in the dark.'},
+  {map: 'cross', name: 'Fog Valley',    goal: 26, types: ALL4,  cap: 5, gap: [4.6, 3],   sp: 1.15, ex: .35, wx: 'fog',   tip: 'Lots of express flights, hidden in the fog.'},
+  {map: 'cross', name: 'Grand Finale',  goal: 36, types: ALL4,  cap: 5, gap: [4, 2.5],   sp: 1.25, ex: .3,  wx: 'storm', tip: 'The busiest day the valley has ever seen.'},
+].map(l => ({...l, s2: Math.round(l.goal * 1.4) * 10, s3: Math.round(l.goal * 2.2) * 10}));
+const WXNAME = {day: 'Clear skies', dusk: 'Dusk', rain: 'Rain', night: 'Night', fog: 'Fog', storm: 'Thunderstorm', snow: 'Snowfall', blizzard: 'Blizzard'};
 const ENDLESS_WX = ['day', 'dusk', 'rain', 'night', 'fog', 'storm'];
 
 /* ---------- shop ---------- */
@@ -96,9 +137,10 @@ const blankRec = () => ({best: 0, mostLanded: 0, bestCombo: 0, total: 0, games: 
 const rec = Object.assign(blankRec(), store.get('runwayRush.records', {}));
 { const old = store.get('runwayRush.best', 0); if (old > rec.best) rec.best = old; }
 // New players start with some coins and two bonuses to try.
-const blankProg = () => ({coins: 100, earned: 0, unlocked: 1, stars: [], cleared: [], inv: {auto: 0, shield: 1, freeze: 1, coin2: 0}});
+const blankProg = () => ({v: 2, coins: 100, earned: 0, unlocked: 1, stars: [], cleared: [], inv: {auto: 0, shield: 1, freeze: 1, coin2: 0}});
 const prog = Object.assign(blankProg(), store.get('runwayRush.progress', {}));
 prog.inv = Object.assign(blankProg().inv, prog.inv);
+if (!prog.v) { prog.stars = prog.stars.slice(0, 6); prog.cleared = prog.cleared.slice(0, 6); prog.unlocked = Math.min(prog.unlocked, 7); prog.v = 2; }
 const saveProg = () => store.set('runwayRush.progress', prog);
 
 const IMG = {}, SH = {};
@@ -108,13 +150,17 @@ const V = {x0: 0, y0: 0, x1: W, y1: H};
 // Weather particles, in map pixels.
 const FOG = Array.from({length: 7}, () => ({x: rnd(0, W), y: rnd(0, H), r: rnd(170, 270), v: rnd(6, 14)}));
 const RAIN = Array.from({length: 170}, () => ({x: rnd(0, W + 200), y: rnd(0, H), v: rnd(.8, 1.2)}));
+const SNOW = Array.from({length: 150}, () => ({x: rnd(0, W), y: rnd(0, H), r: rnd(1.6, 3.6), v: rnd(.6, 1.3), ph: rnd(0, 6.3)}));
 
+function loadMap(id) { return MAPLOAD[id] ||= load(MAPS[id].img).then(i => { MAPIMG[id] = i; }); }
+// The menu shows the airport of the newest level you have reached, once its image is loaded.
+const menuMap = () => { const id = LEVELS[prog.unlocked - 1]?.map; return id && MAPIMG[id] ? id : 'sunny'; };
 function useMap(lv) {
-  mapId = LEVELS[lv]?.map || 'sunny';
+  mapId = LEVELS[lv]?.map || (lv === -2 ? menuMap() : 'sunny');
   T = MAPS[mapId].T; MAP = MAPIMG[mapId];
 }
 function fresh(st, lv = -1) {
-  useMap(lv);
+  useMap(st === 'menu' ? -2 : lv);
   const L = LEVELS[lv];
   return {
     st, demo: st === 'menu', lv, t: 0, planes: [], marks: [], landed: 0, score: 0, coins: 0, combo: 1, maxCombo: 1, lastLand: -99,
@@ -125,17 +171,18 @@ function fresh(st, lv = -1) {
 }
 const radius = p => IMG[p.k].width * TYPES[p.k].sc * .36;
 const level = () => LEVELS[S.lv];
-const dark = () => S.wx === 'night' || S.wx === 'storm';
+const dark = () => S.wx === 'night' || S.wx === 'storm' || S.wx === 'blizzard';
+const snowy = () => S.wx === 'snow' || S.wx === 'blizzard';
 
 // How hard things are right now.
 function diff() {
-  if (S.demo) return {types: BASIC, cap: 3, gap: rnd(2.5, 4), sp: 1, ex: 0};
+  if (S.demo) return {types: [...BASIC, 'jet_orange'].filter(k => T[TYPES[k].c]), cap: 3, gap: rnd(2.5, 4), sp: 1, ex: 0};
   const L = level(), n = S.landed;
   if (L) {
     const k = Math.min(1, n / L.goal);
     return {types: L.types, cap: L.cap + Math.min(2, Math.floor(n / 8)), gap: L.gap[0] + (L.gap[1] - L.gap[0]) * k, sp: L.sp, ex: L.ex};
   }
-  return {types: n < 6 ? BASIC : ALL, cap: 3 + Math.floor(n / 6), gap: Math.max(2.4, 6.5 - n * .12), sp: 1 + Math.min(.3, n * .006), ex: n < 4 ? 0 : .2};
+  return {types: n < 6 ? BASIC : R3, cap: 3 + Math.floor(n / 6), gap: Math.max(2.4, 6.5 - n * .12), sp: 1 + Math.min(.3, n * .006), ex: n < 4 ? 0 : .2};
 }
 
 /* ---------- sound and vibration ---------- */
@@ -516,7 +563,18 @@ function drawRain() {
   for (const d of RAIN) { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - 5, d.y + 18); }
   ctx.stroke(); ctx.restore();
 }
+function drawSnow(now) {
+  ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath();
+  for (const f of SNOW) { const x = f.x + Math.sin(now / 900 + f.ph) * 12; ctx.moveTo(x + f.r, f.y); ctx.arc(x, f.y, f.r, 0, 7); }
+  ctx.fill(); ctx.restore();
+}
 function stepWeather(dt) {
+  const k = S.wx === 'blizzard' ? 2.4 : 1;
+  for (const f of SNOW) {
+    f.y += 38 * f.v * k * dt; f.x += (S.wx === 'blizzard' ? -70 : -8) * f.v * dt;
+    if (f.y > V.y1 + 10) { f.y = V.y0 - 10; f.x = rnd(V.x0, V.x1 + 150); }
+    if (f.x < V.x0 - 20) f.x = V.x1 + 10;
+  }
   for (const f of FOG) { f.x += f.v * dt; if (f.x - f.r > W) { f.x = -f.r; f.y = rnd(0, H); } }
   for (const d of RAIN) {
     d.y += 640 * d.v * dt; d.x -= 170 * d.v * dt;
@@ -534,8 +592,9 @@ function render(now) {
   // weather tint over the ground
   if (wx === 'dusk') { ctx.fillStyle = 'rgba(255,105,40,.2)'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = 'rgba(70,20,90,.14)'; ctx.fillRect(0, 0, W, H); }
   if (wx === 'rain') { ctx.fillStyle = 'rgba(40,62,96,.26)'; ctx.fillRect(0, 0, W, H); }
+  if (wx === 'snow') { ctx.fillStyle = 'rgba(235,242,255,.14)'; ctx.fillRect(0, 0, W, H); }
   if (dark()) {
-    ctx.fillStyle = wx === 'night' ? 'rgba(8,16,50,.64)' : 'rgba(16,24,48,.58)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = wx === 'night' ? 'rgba(8,16,50,.64)' : wx === 'blizzard' ? 'rgba(20,30,62,.55)' : 'rgba(16,24,48,.58)'; ctx.fillRect(0, 0, W, H);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .85 + .15 * Math.sin(now / 400);
     ctx.drawImage(lightsFor(mapId), 0, 0); ctx.restore();
   }
@@ -551,6 +610,7 @@ function render(now) {
   air.forEach(p => drawBadges(p, now));
   for (const w of Object.values(S.warned)) sprite(IMG.warning, w.x, w.y - 10, 0, .42 + .04 * Math.sin(now / 90));
   if (wx === 'rain' || wx === 'storm') drawRain();
+  if (snowy()) drawSnow(now);
   if (drawing?.last && dp) {
     const q = drawing.last;
     ctx.save(); ctx.globalAlpha = .45; ctx.fillStyle = '#fff';
@@ -642,8 +702,14 @@ function toMenu() {
   S = fresh('menu'); fx = []; drawing = null;
   panel('menu');
 }
-function startLevel(lv) {
+async function startLevel(lv) {
   audio();
+  const id = LEVELS[lv]?.map || 'sunny';
+  if (!MAPIMG[id]) {
+    $('bgo').textContent = 'Loading airport…';
+    try { await loadMap(id); } catch (e) { $('bgo').textContent = 'Could not load. Tap to retry'; return; }
+    $('bgo').textContent = 'Start';
+  }
   S = fresh('play', lv); fx = []; drawing = null;
   panel(null);
   tryLandscape();
@@ -659,23 +725,31 @@ function pause(on) {
 
 /* levels */
 function renderLevels() {
-  const tiles = LEVELS.map((L, i) => {
-    const open = i < prog.unlocked, st = prog.stars[i] || 0;
-    return `<button class="tile${open ? '' : ' locked'}${prog.cleared[i] ? ' clear' : ''}" data-lv="${i}" ${open ? '' : 'disabled'} aria-label="Level ${i + 1}, ${L.name}${open ? `, ${st} stars` : ', locked'}">
-      <b>${open ? i + 1 : ICON.lock}</b><span>${L.name}</span><em>${WXNAME[L.wx]}</em><i class="stars">${starsHtml(st)}</i></button>`;
-  }).join('');
+  let html = '', i = 0;
+  while (i < LEVELS.length) {
+    const id = LEVELS[i].map, first = i;
+    let tiles = '', got = 0, n = 0;
+    for (; i < LEVELS.length && LEVELS[i].map === id; i++, n++) {
+      const L = LEVELS[i], open = i < prog.unlocked, st = prog.stars[i] || 0;
+      got += st;
+      tiles += `<button class="tile${open ? '' : ' locked'}${prog.cleared[i] ? ' clear' : ''}" data-lv="${i}" ${open ? '' : 'disabled'} aria-label="Level ${i + 1}, ${L.name}${open ? `, ${st} stars` : ', locked'}">
+        <b>${open ? i + 1 : ICON.lock}</b><span>${L.name}</span><em>${WXNAME[L.wx]}</em><i class="stars">${starsHtml(st)}</i></button>`;
+    }
+    const open = first < prog.unlocked;
+    html += `<div class="ahead${open ? '' : ' locked'}"><b>${MAPS[id].name}</b><span>${open ? `<span class="stars"><span class="on">★</span></span> ${got} / ${n * 3}` : `Unlocks after level ${first}`}</span></div>${tiles}`;
+  }
   const total = prog.stars.reduce((a, b) => a + (b || 0), 0);
-  $('lvgrid').innerHTML = tiles + `<button class="tile endless" data-lv="-1"><b>∞</b><span>Endless</span><em>Best ${rec.best} pts · ${rec.mostLanded} landed</em></button>`;
+  $('lvgrid').innerHTML = html + `<button class="tile endless" data-lv="-1"><b>∞</b><span>Endless</span><em>Sunny Isle · best ${rec.best} pts · ${rec.mostLanded} landed</em></button>`;
   $('lvstars').textContent = `${total} / ${LEVELS.length * 3}`;
 }
 $('lvgrid').addEventListener('click', e => { const b = e.target.closest('.tile'); if (b && !b.disabled) openBrief(+b.dataset.lv); });
 function openBrief(lv) {
   briefLv = lv;
   const L = LEVELS[lv];
-  $('bk').textContent = L ? `Level ${lv + 1} of ${LEVELS.length}` : 'Endless mode';
+  $('bk').textContent = L ? `${MAPS[L.map].name} · Level ${lv + 1} of ${LEVELS.length}` : 'Sunny Isle · Endless mode';
   $('bt').textContent = L ? L.name : 'Endless';
   $('btip').textContent = L ? L.tip : 'Traffic keeps growing and the weather changes every 10 landings. How long can you last?';
-  const cols = [...new Set((L ? L.types : ALL).map(k => TYPES[k].c))];
+  const cols = [...new Set((L ? L.types : R3).map(k => TYPES[k].c))];
   $('bchips').innerHTML = (L ? [WXNAME[L.wx], `Up to ${L.cap + 2} planes at once`, L.ex ? 'Express flights' : '']
     : ['All weather', 'Stars at 20, 40 and 60 landings']).filter(Boolean).map(t => `<span>${t}</span>`).join('') +
     cols.map(c => `<span class="dot" style="--c:${COL[c]}">${CNAME[c]}</span>`).join('');
@@ -1001,6 +1075,7 @@ function start(saved) {
   started = true;
   if (saved && saved.planes && 'coins' in saved && ['play', 'pause', 'over', 'done'].includes(saved.st)) {
     S = saved; useMap(S.lv);
+    if (!MAP) { S = fresh('menu'); }
     if (S.st === 'play' || S.st === 'done') S.st = 'pause';
   } else S = fresh('menu');
   window.claude?.hot?.snapshot?.(() => S);
@@ -1010,12 +1085,13 @@ function start(saved) {
 }
 $('vermenu').textContent = 'v' + VERSION;
 Promise.all([
-  ...Object.entries(MAPS).map(([id, m]) => load(m.img).then(i => { MAPIMG[id] = i; })),
+  loadMap('sunny'), (LEVELS[prog.unlocked - 1]?.map ? loadMap(LEVELS[prog.unlocked - 1].map).catch(() => {}) : 0),
   ...SPRITES.map(n => load(`assets/sprites/${n}.png`).then(i => { IMG[n] = i; SH[n] = silhouette(i); })),
   Promise.race([document.fonts?.load('700 20px Fredoka').catch(() => {}), new Promise(r => setTimeout(r, 1500))])])
   .then(() => {
     MAP = MAPIMG[mapId];
     $('loading').remove();
+    setTimeout(() => Object.keys(MAPS).forEach(id => loadMap(id).catch(() => {})), 1500);
     const h = window.claude?.hot;
     if (h?.ready) { h.ready(start); setTimeout(() => start(), 1500); } else start(h?.data);
   })

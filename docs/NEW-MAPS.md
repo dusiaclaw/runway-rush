@@ -1,6 +1,6 @@
 # New airports: Nano Banana prompts
 
-The levels all use Sunny Isle for now. The game is ready for more airports: each one needs a new map image, then its runway coordinates are measured and added to `MAPS` in `js/game.js`, and some levels point at it.
+Four airports are in the game: Sunny Isle, Snowcap Peaks, Twin Coast and Valley Cross. To add more: each one needs a new map image, then its runway coordinates are measured and added to `MAPS` in `js/game.js`, and some levels point at it.
 
 ## Rules every new map must follow
 
@@ -9,6 +9,9 @@ So the colour rules keep working, every airport needs the same three landing spo
 - one **long runway** with **red** threshold stripes at both ends,
 - one **short runway** with **yellow** threshold stripes at both ends,
 - one round **helipad** with a **blue** ring and a white H.
+- optionally one more runway in **orange** (parallel or crossing), for orange planes.
+
+Never use the same colour for two landing spots: a blue runway next to the blue helipad would be ambiguous.
 
 Attach `assets/map.jpg` (Sunny Isle) as the style reference to every request.
 

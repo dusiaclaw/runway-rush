@@ -24,25 +24,21 @@ then open http://localhost:8000.
 
 ## Levels
 
-| # | Level | Goal | Weather | What's new |
-| --- | --- | --- | --- | --- |
-| 1 | First Flights | 8 | Clear | Red jets and yellow planes only |
-| 2 | Chopper Day | 12 | Clear | Blue helicopters |
-| 3 | Express Mail | 14 | Clear | Express flights |
-| 4 | Golden Hour | 16 | Dusk | Busier traffic |
-| 5 | Heavy Metal | 18 | Clear | Wide-bodies and seaplanes |
-| 6 | Rain Check | 20 | Rain | |
-| 7 | Night Shift | 20 | Night | Runway and navigation lights |
-| 8 | Pea Soup | 22 | Fog | Fog banks hide planes |
-| 9 | Rush Hour | 28 | Dusk | Up to 7 planes at once |
-| 10 | Thunder Night | 26 | Storm | Lightning |
-| 11 | Fog Express | 28 | Fog | Many express flights |
-| 12 | Grand Finale | 36 | Storm | Fastest traffic |
+24 levels on four airports, six levels each. Every airport unlocks when you finish the last level of the one before.
+
+| Airport | Levels | Runways | Weather |
+| --- | --- | --- | --- |
+| Sunny Isle | 1–6 | Red, yellow, blue helipad | Clear, dusk, rain |
+| Snowcap Peaks | 7–12 | Red, yellow, blue helipad | Snowfall, clear, night, fog, blizzard |
+| Twin Coast | 13–18 | Red and orange side by side, yellow, blue helipad | Clear, dusk, rain, night, fog, storm |
+| Valley Cross | 19–24 | Red and orange crossing, yellow, blue helipad | Clear, dusk, rain, night, fog, storm |
+
+Within each airport the goal, traffic and speed go up, and express flights get more common. New aircraft arrive along the way: helicopters (level 2), express flights (3), wide-bodies and seaplanes (5), orange jets (13) and orange propeller planes (14). Orange planes land on the orange runway.
 
 - A level is won by landing its goal. One star for finishing, two and three stars for reaching the point targets in the briefing (14 and 22 points per landing needed on average).
 - Finishing a level unlocks the next one. A collision ends the level, but you keep the coins you earned.
 - **Endless** keeps the old open-ended game: traffic grows, the weather changes every 10 landings, stars at 20, 40 and 60 landings.
-- Levels are defined in `LEVELS` in `js/game.js`. All use the Sunny Isle map for now; `docs/NEW-MAPS.md` has Nano Banana prompts for new airports, and `MAPS` is where a new airport goes.
+- Levels are defined in `LEVELS` in `js/game.js`, airports in `MAPS` (image plus measured runway positions). `docs/NEW-MAPS.md` has Nano Banana prompts for more airports. Each colour must have exactly one landing spot per airport.
 
 ## Coins and bonuses
 
@@ -75,6 +71,7 @@ To release a new version, change the number in `version.js` and the matching `?v
 | Red jets and red wide-bodies | The long runway, from its red end (top right) |
 | Yellow propeller planes and seaplanes | The short runway, from its yellow end (top) |
 | Blue helicopters | The helipad |
+| Orange jets and propeller planes | The orange runway (Twin Coast and Valley Cross) |
 
 - Press on an aircraft and drag to draw its path. Finish on the touchdown point at the coloured end of its runway, roughly in line with the runway. The path locks with a chime.
 - A marker at the edge of the screen shows where the next aircraft will appear.
@@ -96,7 +93,7 @@ To release a new version, change the number in `version.js` and the matching `?v
 | `sw.js`, `manifest.webmanifest` | Offline cache and install details |
 | `icons/` | App icons (`tools/icon.html` is the source, `tools/make_icons.js` renders it) |
 | `js/game.js` | Game logic and drawing |
-| `assets/map.jpg` | Island airport map |
+| `assets/map*.jpg` | Airport maps: Sunny Isle, Snowcap Peaks, Twin Coast, Valley Cross |
 | `docs/NEW-MAPS.md` | Nano Banana prompts for more airports |
 | `assets/sprites/` | Aircraft, buildings and effects, cut out with transparency |
 | `assets/src/` | Original generated sprite sheets on magenta backgrounds |

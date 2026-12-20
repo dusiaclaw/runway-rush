@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Runway Rush</title>
-<meta name="claude:search" content="Runway Rush is a casual top-down airport game on a bright cartoon island. Draw a dotted path from each arriving plane to the runway of its colour: red jets to the long runway, yellow propeller planes to the short runway and blue helicopters to the helipad. It has 12 levels with changing weather, express flights that pay coins, a shop with one-time bonuses, a speed button, settings and records, and can be installed as an app. Similar to line-drawing air traffic control games.">
+<meta name="claude:search" content="Runway Rush is a casual top-down airport game on a bright cartoon island. Draw a dotted path from each arriving plane to the runway of its colour: red jets to the long runway, yellow propeller planes to the short runway and blue helicopters to the helipad. It has 24 levels on four airports (Sunny Isle, Snowcap Peaks, Twin Coast with parallel runways and Valley Cross with crossing runways) with changing weather, orange planes on some airports, express flights that pay coins, a shop with one-time bonuses, a speed button, settings and records, and can be installed as an app. Similar to line-drawing air traffic control games.">
 <meta name="theme-color" content="#7cc95a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -99,7 +99,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .legend{display:grid;gap:.4em;margin:.6em 0 1em;text-align:left}
 .legend div{display:grid;grid-template-columns:3em minmax(0,1fr);align-items:center;gap:.6em;background:var(--soft);border-radius:.8em;padding:.3em .6em}
 .legend img{width:2.6em;justify-self:center}
-.legend b.r{color:var(--red)}.legend b.y{color:#d79b00}.legend b.b{color:var(--blue)}
+.legend b.r{color:var(--red)}.legend b.o{color:#e8701f}.legend b.y{color:#d79b00}.legend b.b{color:var(--blue)}
 #ostars,.stars.big{font-size:2.4em;letter-spacing:.1em;margin:.1em 0 .2em}
 .hint{font-size:.9em;text-align:left;background:var(--soft);border-radius:.8em;padding:.5em .7em}
 .hint b{color:var(--ink)}
@@ -107,13 +107,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .wallet.in{position:absolute;right:.8em;font-size:.8em;margin:0}
 .hstat{color:var(--dim);font-weight:600;margin-left:auto}
 .hstat+.wallet{margin-left:.4em}
-.card.xl{width:min(44em,100%)}
-#lvgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5em;margin-top:.6em}
+.card.xl{width:min(48em,100%)}
+#lvgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.4em;margin-top:.4em}
+.ahead{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;margin:.5em .2em 0;font-size:.95em}
+.ahead span{color:var(--dim);font-size:.85em;font-weight:500}
+.ahead.locked b{color:var(--dim)}
 .tile{display:grid;justify-items:center;gap:.05em;border:0;border-radius:1em;background:var(--soft);padding:.45em .3em .4em;box-shadow:0 .18em 0 #d5dde6;color:var(--ink)}
 .tile b{font-size:1.5em;line-height:1.1}
 .tile b svg{width:.8em;height:.8em;color:#a7b1bf}
-.tile span{font-size:.85em;line-height:1.15}
-.tile em{font-style:normal;font-size:.7em;color:var(--dim)}
+.tile span{font-size:.75em;line-height:1.15}
+.tile em{font-style:normal;font-size:.62em;color:var(--dim)}
 .tile .stars{font-style:normal;font-size:.95em;letter-spacing:.05em}
 .tile.clear{background:#eaf7e4;box-shadow:0 .18em 0 #c4e3b7}
 .tile.locked{opacity:.6;cursor:default}
@@ -221,6 +224,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
      <div><img src="assets/sprites/jet_red.png" alt="Red jet"><span><b class="r">Red jets</b> land on the long runway, from its red end</span></div>
      <div><img src="assets/sprites/prop_yellow.png" alt="Yellow propeller plane"><span><b class="y">Yellow planes</b> land on the short runway, from its yellow end</span></div>
      <div><img src="assets/sprites/heli_blue.png" alt="Blue helicopter"><span><b class="b">Blue helicopters</b> land on the helipad</span></div>
+     <div><img src="assets/sprites/jet_orange.png" alt="Orange jet"><span><b class="o">Orange planes</b> land on the orange runway, at airports that have one</span></div>
     </div>
     <p class="hint"><i class="coin"></i> Gold rings mark <b>express flights</b>: land them before the ring runs out for bonus coins. Spend coins in the <b>Shop</b> on bonuses, then tap them during a level.</p>
     <button class="btn go" id="helpgo">Got it</button>
@@ -327,7 +331,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 addEventListener('error', () => { const l = document.getElementById('loading'); if (l) { l.innerHTML = '<button class="btn go" onclick="location.reload()">Something went wrong. Tap to reload</button>'; l.style.pointerEvents = 'auto'; } });
 </script>
 <!-- ?v= must match version.js: it stops browsers from mixing a new page with an old cached script. -->
-<script src="version.js?v=1.3.0"></script>
-<script src="js/game.js?v=1.3.0"></script>
+<script src="version.js?v=1.4.0"></script>
+<script src="js/game.js?v=1.4.0"></script>
 </body>
 </html>
