@@ -32,14 +32,21 @@ then open http://localhost:8000.
 | Snowcap Peaks | 7–12 | Red, yellow, blue helipad | Snowfall, clear, night, fog, blizzard |
 | Twin Coast | 13–18 | Red and orange side by side, yellow, blue helipad | Clear, dusk, rain, night, fog, storm |
 | Valley Cross | 19–24 | Red and orange crossing, yellow, blue helipad | Clear, dusk, rain, night, fog, storm |
-| Desert Oasis | 25–30 | Red, orange at its own angle, yellow, blue helipad | Clear, dusk, sandstorm, night |
+| Desert Oasis | 25–30 | Red, orange, yellow, blue helipad, at any angle | Clear, dusk, sandstorm, night |
+
+**Runway layouts change from level to level.** The airport pictures have no runways: each level places its own, at its own angles, from a fixed seed, so a level looks the same every time. The rules (in "runway layouts" in `js/game.js`):
+
+- every landing end, and the 170 px before it, stays well inside the screen, away from the edges (where Android opens its bars) and from the corner buttons;
+- runways only go on open ground (`js/ground.js`, made by `tools/open_ground.py`), never on water, buildings, town or forest;
+- the first two levels of an airport use gentle, nearly level runways with lots of room; later levels use any angle and less room;
+- on Twin Coast the orange runway runs beside the red one, on Valley Cross the two cross.
 
 Within each airport the goal, traffic and speed go up, and express flights get more common. New aircraft arrive along the way: helicopters (level 2), express flights (3), wide-bodies and seaplanes (5), orange jets (13) and orange propeller planes (14). Orange planes land on the orange runway.
 
 - A level is won by landing its goal. One star for finishing, two and three stars for reaching the point targets in the briefing (14 and 22 points per landing needed on average).
 - Finishing a level unlocks the next one. A collision ends the level, but you keep the coins you earned.
 - **Endless** keeps the old open-ended game: traffic grows, the weather changes every 10 landings, stars at 20, 40 and 60 landings.
-- Levels are defined in `LEVELS` in `js/game.js`, airports in `MAPS` (image plus measured runway positions). `docs/NEW-MAPS.md` has Nano Banana prompts for more airports. Each colour must have exactly one landing spot per airport.
+- Levels are defined in `LEVELS` in `js/game.js`, airports in `MAPS` (a runway-free background). `docs/NEW-MAPS.md` has Nano Banana prompts for more airports. Each colour must have exactly one landing spot per airport.
 
 ## Coins and bonuses
 
@@ -94,14 +101,20 @@ To release a new version, change the number in `version.js` and the matching `?v
 | `sw.js`, `manifest.webmanifest` | Offline cache and install details |
 | `icons/` | App icons (`tools/icon.html` is the source, `tools/make_icons.js` renders it) |
 | `js/game.js` | Game logic and drawing |
-| `assets/map*.jpg` | Airport maps: Sunny Isle, Snowcap Peaks, Twin Coast, Valley Cross, Desert Oasis |
+| `assets/bg-*.jpg` | Runway-free airport backgrounds: Sunny Isle, Snowcap Peaks, Twin Coast, Valley Cross, Desert Oasis |
+| `js/ground.js` | Where runways may go on each background (`tools/open_ground.py`) |
+| `tools/clear_runways.py` | Paints over runways drawn into a map image |
 | `docs/NEW-MAPS.md` | Nano Banana prompts for more airports |
 | `assets/sprites/` | Aircraft, buildings and effects, cut out with transparency |
 | `assets/src/` | Original generated sprite sheets on magenta backgrounds |
 | `tools/cut_sprites.py` | Cuts a magenta sprite sheet into transparent PNGs |
 | `prototypes/radar/` | The earlier radar-style prototype and its design notes |
 
-The landing targets in `js/game.js` (`T`) are measured in map pixels. If you replace the map, update them to match its runways and helipad.
+To replace a background, save the runway-free image as `assets/bg-<airport>.jpg` and rerun:
+
+```
+python3 tools/open_ground.py sunny:assets/bg-sunny.jpg snow:assets/bg-snow.jpg twin:assets/bg-twin.jpg cross:assets/bg-cross.jpg desert:assets/bg-desert.jpg > js/ground.js
+```
 
 To cut a new sheet:
 

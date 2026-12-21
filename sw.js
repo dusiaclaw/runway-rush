@@ -4,7 +4,7 @@ importScripts('version.js');
 const CACHE = 'runway-rush-' + self.RR_VERSION;
 const SPRITES = ['jet_red', 'heavy_red', 'prop_yellow', 'seaplane_yellow', 'heli_blue', 'jet_orange', 'prop_orange', 'cloud_s', 'cloud_m', 'cloud_l',
   'smoke_1', 'smoke_2', 'smoke_3', 'ring_warn', 'warning', 'sparkle', 'confetti'];
-const FILES = ['./', 'index.html', 'version.js', 'js/game.js', 'manifest.webmanifest', 'assets/map.jpg', 'assets/map-snow.jpg', 'assets/map-twin.jpg', 'assets/map-cross.jpg', 'assets/map-desert.jpg',
+const FILES = ['./', 'index.html', 'version.js', 'js/game.js', 'js/ground.js', 'manifest.webmanifest', 'assets/bg-sunny.jpg', 'assets/bg-snow.jpg', 'assets/bg-twin.jpg', 'assets/bg-cross.jpg', 'assets/bg-desert.jpg',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-32.png', 'icons/apple-touch-icon.png',
   ...SPRITES.map(n => `assets/sprites/${n}.png`)];
 

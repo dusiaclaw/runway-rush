@@ -7,49 +7,22 @@ const cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage');
 
 /* ---------- maps ---------- */
 // Each map is a 1344×756 image plus its three landing targets, in map pixels.
-// Runways: centre, unit axis pointing in the landing direction, half length,
-// half width and the touchdown point. The helipad is a circle.
-// To add an airport: put its image in assets/, measure its targets, add it here
-// and point some levels at it with `map`.
+// Airports: runway-free backgrounds. Each level places its own runways (see "runway layouts").
+// A runway target: centre, unit axis pointing in the landing direction, half length, half width
+// and the touchdown point. The helipad is a circle.
+// To add an airport: put a runway-free image in assets/, run tools/open_ground.py to update
+// js/ground.js, add it here and point some levels at it with `map`.
 const MAPS = {
-  // Planes land from the runway ends nearer the middle of the screen (the arrows were moved there in the image).
-  sunny: {name: 'Sunny Isle', img: 'assets/map.jpg', T: {
-    red:    {kind: 'rw',  cx: 694,  cy: 363, dx: 0.857,  dy: -0.516, L: 330, w: 29, tx: 451, ty: 509},
-    yellow: {kind: 'rw',  cx: 398,  cy: 262, dx: -0.503, dy: -0.864, L: 157, w: 21, tx: 455, ty: 359},
-    blue:   {kind: 'pad', cx: 1116, cy: 204, r: 46, tx: 1116, ty: 204},
-  }},
-  // Snowcap Peaks has its runways in the same places as Sunny Isle, landing from the same ends.
-  snow: {name: 'Snowcap Peaks', img: 'assets/map-snow.jpg', T: {
-    red:    {kind: 'rw',  cx: 693,  cy: 363, dx: 0.857,  dy: -0.516, L: 330, w: 29, tx: 450, ty: 509},
-    yellow: {kind: 'rw',  cx: 398,  cy: 262, dx: -0.503, dy: -0.864, L: 157, w: 21, tx: 454, ty: 359},
-    blue:   {kind: 'pad', cx: 1116, cy: 204, r: 46, tx: 1116, ty: 204},
-  }},
-  // Twin Coast: parallel red and orange runways.
-  twin: {name: 'Twin Coast', img: 'assets/map-twin.jpg', T: {
-    red:    {kind: 'rw',  cx: 567,  cy: 272, dx: -0.856, dy: 0.517, L: 339, w: 29, tx: 818, ty: 120},
-    orange: {kind: 'rw',  cx: 691,  cy: 364, dx: -0.857, dy: 0.516, L: 330, w: 29, tx: 936, ty: 216},
-    yellow: {kind: 'rw',  cx: 358,  cy: 193, dx: 0.5,    dy: 0.866, L: 112, w: 21, tx: 315, ty: 119},
-    blue:   {kind: 'pad', cx: 1116, cy: 204, r: 46, tx: 1116, ty: 204},
-  }},
-  // Valley Cross: the orange runway crosses the red one.
-  cross: {name: 'Valley Cross', img: 'assets/map-cross.jpg', T: {
-    red:    {kind: 'rw',  cx: 693,  cy: 363, dx: 0.857,  dy: -0.516, L: 330, w: 29, tx: 450, ty: 509},
-    orange: {kind: 'rw',  cx: 614,  cy: 278, dx: -0.547, dy: -0.837, L: 253, w: 29, tx: 729, ty: 454},
-    yellow: {kind: 'rw',  cx: 398,  cy: 262, dx: -0.503, dy: -0.864, L: 157, w: 21, tx: 455, ty: 359},
-    blue:   {kind: 'pad', cx: 1116, cy: 204, r: 46, tx: 1116, ty: 204},
-  }},
-  // Desert Oasis: red and yellow as on Sunny Isle; the orange runway lies at its own angle, landing from its top end.
-  desert: {name: 'Desert Oasis', img: 'assets/map-desert.jpg', T: {
-    red:    {kind: 'rw',  cx: 693,  cy: 363, dx: 0.857,  dy: -0.516, L: 330, w: 29, tx: 450, ty: 509},
-    orange: {kind: 'rw',  cx: 658,  cy: 207, dx: -0.704, dy: 0.710, L: 192, w: 29, tx: 762, ty: 101},
-    yellow: {kind: 'rw',  cx: 399,  cy: 262, dx: -0.503, dy: -0.864, L: 157, w: 21, tx: 455, ty: 359},
-    blue:   {kind: 'pad', cx: 1116, cy: 204, r: 46, tx: 1116, ty: 204},
-  }},
+  sunny:  {name: 'Sunny Isle',    img: 'assets/bg-sunny.jpg'},
+  snow:   {name: 'Snowcap Peaks', img: 'assets/bg-snow.jpg'},
+  twin:   {name: 'Twin Coast',    img: 'assets/bg-twin.jpg'},
+  cross:  {name: 'Valley Cross',  img: 'assets/bg-cross.jpg'},
+  desert: {name: 'Desert Oasis',  img: 'assets/bg-desert.jpg'},
 };
 const COL = {red: '#ff5a4a', yellow: '#ffc82e', blue: '#3aa0ff', orange: '#ff8a3d'};
 const CNAME = {red: 'Red', yellow: 'Yellow', blue: 'Blue', orange: 'Orange'};
 const MAPIMG = {}, LIGHTS = {}, MAPLOAD = {};
-let T = MAPS.sunny.T, MAP = null, mapId = 'sunny';
+let T = {}, MAP = null, mapId = 'sunny', lk = 'endless';
 
 // Aircraft: colour (which target), speed in map px/s, draw scale, spawn weight.
 const TYPES = {
@@ -85,7 +58,7 @@ const LEVELS = [
   {map: 'sunny', name: 'Heavy Metal',   goal: 18, types: R3,    cap: 3, gap: [5.6, 3.8], sp: 1,    ex: .2,  wx: 'day',   tip: 'Big red wide-bodies and yellow seaplanes arrive. Wide-bodies need extra room.'},
   {map: 'sunny', name: 'Rain Check',    goal: 20, types: R3,    cap: 4, gap: [5.4, 3.6], sp: 1.05, ex: .2,  wx: 'rain',  tip: 'Rain makes the island harder to read. Watch the arrival markers.'},
   // Snowcap Peaks
-  {map: 'snow',  name: 'Fresh Powder',  goal: 16, types: R3,    cap: 3, gap: [5.6, 3.8], sp: 1,    ex: .2,  wx: 'snow',  tip: 'Welcome to Snowcap Peaks. The runways are where you know them, but the snow never stops.'},
+  {map: 'snow',  name: 'Fresh Powder',  goal: 16, types: R3,    cap: 3, gap: [5.6, 3.8], sp: 1,    ex: .2,  wx: 'snow',  tip: 'Welcome to Snowcap Peaks. Every level has its own runway layout, and the snow never stops.'},
   {map: 'snow',  name: 'Ski Shuttle',   goal: 18, types: R3,    cap: 4, gap: [5.4, 3.6], sp: 1.05, ex: .25, wx: 'day',   tip: 'A sunny day on the slopes, and everybody is flying in.'},
   {map: 'snow',  name: 'Alpine Night',  goal: 20, types: R3,    cap: 4, gap: [5.2, 3.5], sp: 1.05, ex: .25, wx: 'night', tip: 'Night in the mountains. Follow the planes by their navigation lights.'},
   {map: 'snow',  name: 'Whiteout',      goal: 20, types: R3,    cap: 4, gap: [5.2, 3.4], sp: 1.05, ex: .25, wx: 'fog',   tip: 'Fog fills the valley and hides the planes inside it.'},
@@ -106,7 +79,7 @@ const LEVELS = [
   {map: 'cross', name: 'Fog Valley',    goal: 26, types: ALL4,  cap: 5, gap: [4.6, 3],   sp: 1.15, ex: .35, wx: 'fog',   tip: 'Lots of express flights, hidden in the fog.'},
   {map: 'cross', name: 'Crosswind Chaos', goal: 32, types: ALL4, cap: 5, gap: [4.2, 2.6], sp: 1.2, ex: .3,  wx: 'storm', tip: 'The busiest day the valley has ever seen.'},
   // Desert Oasis
-  {map: 'desert', name: 'Mirage',       goal: 20, types: ALL4,  cap: 4, gap: [5.2, 3.4], sp: 1.1,  ex: .25, wx: 'day',   tip: 'Welcome to Desert Oasis. The orange runway sits at its own angle, and planes land on it from the top.'},
+  {map: 'desert', name: 'Mirage',       goal: 20, types: ALL4,  cap: 4, gap: [5.2, 3.4], sp: 1.1,  ex: .25, wx: 'day',   tip: 'Welcome to Desert Oasis. Check each runway\'s arrow: planes land from that end.'},
   {map: 'desert', name: 'Dune Dash',    goal: 24, types: ALL4,  cap: 4, gap: [5, 3.2],   sp: 1.15, ex: .3,  wx: 'dusk',  tip: 'Sunset over the dunes, and the traffic keeps coming.'},
   {map: 'desert', name: 'Sandstorm',    goal: 24, types: ALL4,  cap: 5, gap: [4.8, 3.1], sp: 1.15, ex: .3,  wx: 'sand',  tip: 'Blowing sand hides the planes. Watch for their rings and paths.'},
   {map: 'desert', name: 'Desert Night', goal: 26, types: ALL4,  cap: 5, gap: [4.6, 3],   sp: 1.2,  ex: .3,  wx: 'night', tip: 'A clear desert night. Only the runway lights guide you.'},
@@ -173,12 +146,189 @@ const FOG = Array.from({length: 7}, () => ({x: rnd(0, W), y: rnd(0, H), r: rnd(1
 const RAIN = Array.from({length: 170}, () => ({x: rnd(0, W + 200), y: rnd(0, H), v: rnd(.8, 1.2)}));
 const SNOW = Array.from({length: 150}, () => ({x: rnd(0, W), y: rnd(0, H), r: rnd(1.6, 3.6), v: rnd(.6, 1.3), ph: rnd(0, 6.3)}));
 
+/* ---------- runway layouts ----------
+   The backgrounds have no runways: each level places its own, from a fixed seed, so a level is
+   the same every time you play it. Every landing end (and the stretch before it) stays well
+   inside the screen, away from the edges and the corner buttons. */
+const RWSIZE = {red: {L: 205, w: 26}, orange: {L: 190, w: 26}, yellow: {L: 120, w: 19}};
+const PAD_R = 44, TD = 38, APPROACH = 170;
+const BOX = (x0, y0, x1, y1) => ({x0, y0, x1, y1});
+const ENTRY = BOX(250, 185, 1094, 575);   // touchdown points
+const APPR = BOX(150, 150, 1194, 606);    // the point 170 px before each touchdown
+const BODY = BOX(46, 92, 1298, 664);      // the whole runway
+const HUDBOX = [BOX(0, 0, 330, 205), BOX(400, 0, 944, 165), BOX(1110, 0, 1344, 160), BOX(880, 560, 1344, 756)];
+const inBox = (b, x, y) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
+const underHud = (x, y) => HUDBOX.some(b => inBox(b, x, y));
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function openGround(key, x, y) {
+  const g = self.RR_GROUND?.[key]; if (!g) return true;
+  const r = g[Math.floor(y / 16)]; return !!r && r[Math.floor(x / 16)] === '1';
+}
+function segDist(a, b, c, d) {
+  const cross = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  if (cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0) return 0;
+  const pd = (p, s, e) => { const vx = e.x - s.x, vy = e.y - s.y, t = Math.max(0, Math.min(1, ((p.x - s.x) * vx + (p.y - s.y) * vy) / (vx * vx + vy * vy || 1))); return Math.hypot(p.x - s.x - vx * t, p.y - s.y - vy * t); };
+  return Math.min(pd(a, c, d), pd(b, c, d), pd(c, a, b), pd(d, a, b));
+}
+const ends = t => [{x: t.cx - t.dx * t.L, y: t.cy - t.dy * t.L}, {x: t.cx + t.dx * t.L, y: t.cy + t.dy * t.L}];
+function makeRunway(c, x, y, th) {
+  const {L, w} = RWSIZE[c], dx = Math.cos(th), dy = Math.sin(th);
+  // (x, y) is the touchdown point; the runway runs on from there in the landing direction
+  return {kind: 'rw', c, cx: x + dx * (L - TD), cy: y + dy * (L - TD), dx, dy, L, w, tx: x, ty: y};
+}
+// How hard a level's layout is: how much room runways keep and which angles they use.
+function layMode(lv) {
+  const L = LEVELS[lv];
+  if (!L) return {lvl: 1, pair: null};
+  const i = lv % 6, lvl = i < 2 ? 0 : i < 4 ? 1 : 2;
+  return {lvl, pair: L.map === 'twin' ? 'parallel' : L.map === 'cross' ? 'cross' : null};
+}
+function layoutFor(key, cols, mode, seed) {
+  const R = seeded(seed), rr = (a, b) => a + R() * (b - a);
+  const gap = [120, 85, 60][mode.lvl], sep = [270, 220, 190][mode.lvl];
+  const angle = () => mode.lvl === 0 ? (R() < .5 ? 0 : Math.PI) + rr(-.35, .35) : rr(0, Math.PI * 2);
+  const rws = cols.filter(c => c !== 'blue'), pad = cols.includes('blue');
+  // Place runways one at a time, each with many tries; start over if one finds no room.
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const need = attempt < 150 ? .96 : attempt < 280 ? .9 : .82;
+    const T = {};
+    const tryRunway = c => {
+      let t;
+      if (c === 'orange' && T.red && mode.pair === 'parallel') {
+        const r = T.red, side = R() < .5 ? -1 : 1, off = rr(125, 165), along = rr(-90, 90), flip = R() < .5 && mode.lvl > 0;
+        const th = Math.atan2(r.dy, r.dx) + (flip ? Math.PI : 0), {L} = RWSIZE.orange;
+        const cx = r.cx - r.dy * off * side + r.dx * along, cy = r.cy + r.dx * off * side + r.dy * along;
+        t = makeRunway(c, cx - Math.cos(th) * (L - TD), cy - Math.sin(th) * (L - TD), th);
+      } else if (c === 'orange' && T.red && mode.pair === 'cross') {
+        const r = T.red, s = rr(-.3, .3) * r.L, th = Math.atan2(r.dy, r.dx) + (R() < .5 ? 1 : -1) * rr(.9, 1.6) + (R() < .5 ? Math.PI : 0);
+        const {L} = RWSIZE.orange, k = rr(-.25, .25) * L, px = r.cx + r.dx * s, py = r.cy + r.dy * s;
+        const cx = px + Math.cos(th) * k, cy = py + Math.sin(th) * k;
+        t = makeRunway(c, cx - Math.cos(th) * (L - TD), cy - Math.sin(th) * (L - TD), th);
+      } else t = makeRunway(c, rr(ENTRY.x0, ENTRY.x1), rr(ENTRY.y0, ENTRY.y1), angle());
+      const ax = t.tx - t.dx * APPROACH, ay = t.ty - t.dy * APPROACH, [e0, e1] = ends(t);
+      const nx = -t.dy, ny = t.dx;
+      if (!inBox(ENTRY, t.tx, t.ty) || underHud(t.tx, t.ty) || !inBox(APPR, ax, ay) || underHud(ax, ay)) return null;
+      if ([-1, 1].some(sa => [-1, 1].some(sb => !inBox(BODY, t.cx + t.dx * t.L * sa + nx * t.w * sb, t.cy + t.dy * t.L * sa + ny * t.w * sb)))) return null;
+      let n = 0, good = 0;
+      for (let s = -t.L; s <= t.L; s += 16) for (const u of [-t.w, 0, t.w]) { n++; if (openGround(key, t.cx + t.dx * s + nx * u, t.cy + t.dy * s + ny * u)) good++; }
+      if (good / n < need) return null;
+      for (const o of Object.values(T)) {
+        const paired = mode.pair && o.c === 'red' && c === 'orange', crossing = paired && mode.pair === 'cross';
+        const [f0, f1] = ends(o);
+        if (!paired && segDist(e0, e1, f0, f1) < t.w + o.w + gap) return null;
+        if (Math.hypot(t.tx - o.tx, t.ty - o.ty) < (paired && !crossing ? 150 : sep)) return null;
+        // keep each approach clear of the other runways
+        if (!crossing && (segDist({x: ax, y: ay}, {x: t.tx, y: t.ty}, f0, f1) < o.w + 34 || segDist({x: o.tx - o.dx * APPROACH, y: o.ty - o.dy * APPROACH}, {x: o.tx, y: o.ty}, e0, e1) < t.w + 34)) return null;
+      }
+      return t;
+    };
+    let ok = true;
+    for (const c of rws) {
+      let t = null;
+      for (let k = 0; k < 500 && !t; k++) t = tryRunway(c);
+      if (!t) { ok = false; break; }
+      T[c] = t;
+    }
+    if (!ok) continue;
+    if (pad) {
+      let placed = false;
+      for (let k = 0; k < 800 && !placed; k++) {
+        const x = rr(ENTRY.x0, ENTRY.x1), y = rr(ENTRY.y0, ENTRY.y1);
+        if (underHud(x, y)) continue;
+        let bad = false;
+        for (const o of Object.values(T)) {
+          const [f0, f1] = ends(o);
+          if (segDist({x, y}, {x, y}, f0, f1) < PAD_R + o.w + gap || Math.hypot(x - o.tx, y - o.ty) < sep * .7
+            || segDist({x, y}, {x, y}, {x: o.tx - o.dx * APPROACH, y: o.ty - o.dy * APPROACH}, {x: o.tx, y: o.ty}) < PAD_R + 40) { bad = true; break; }
+        }
+        if (bad) continue;
+        let n = 0, good = 0;
+        for (let i = 0; i < 16; i++) for (const r of [0, PAD_R * .6, PAD_R + 8]) { n++; if (openGround(key, x + Math.cos(i / 16 * 6.283) * r, y + Math.sin(i / 16 * 6.283) * r)) good++; }
+        if (good / n < need) continue;
+        T.blue = {kind: 'pad', c: 'blue', cx: x, cy: y, r: PAD_R, tx: x, ty: y}; placed = true;
+      }
+      if (!placed) continue;
+    }
+    return T;
+  }
+  return null;
+}
+
+/* Drawing the runways onto the background, in the maps' cartoon style. */
+const ASPH = '#454c5a', EDGE = '#d9dee4';
+function rrect(g, x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); }
+function paintRunway(g, t, pass) {
+  const col = COL[t.c], {L, w} = t;
+  g.save(); g.translate(t.cx, t.cy); g.rotate(Math.atan2(t.dy, t.dx));
+  if (pass === 0) {        // shadow and pavement
+    g.save(); g.translate(5, 7); g.fillStyle = 'rgba(30,50,20,.22)'; rrect(g, -L - 6, -w - 6, 2 * L + 12, 2 * w + 12, 10); g.fill(); g.restore();
+    g.fillStyle = EDGE; rrect(g, -L - 6, -w - 6, 2 * L + 12, 2 * w + 12, 10); g.fill();
+    g.fillStyle = ASPH; rrect(g, -L, -w, 2 * L, 2 * w, 6); g.fill();
+  } else {                 // markings
+    g.fillStyle = 'rgba(255,255,255,.85)';
+    g.fillRect(-L + 6, -w + 4, 2 * L - 12, 2); g.fillRect(-L + 6, w - 6, 2 * L - 12, 2);
+    for (let s = -L + 78; s < L - 70; s += 46) g.fillRect(s, -2.5, 26, 5);
+    g.fillStyle = col;
+    for (const e of [-1, 1]) {
+      const n = Math.max(4, Math.round(w / 5)), bw = (2 * w - 10) / (2 * n - 1);
+      for (let i = 0; i < n; i++) g.fillRect(e < 0 ? -L + 8 : L - 32, -w + 5 + i * 2 * bw, 24, bw);
+    }
+    // arrow at the landing end, pointing down the runway
+    const ax = -L + 58;
+    g.lineWidth = 6; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = col;
+    for (const o of [0, 16]) { g.beginPath(); g.moveTo(ax + o - 9, -w * .5); g.lineTo(ax + o + 5, 0); g.lineTo(ax + o - 9, w * .5); g.stroke(); }
+  }
+  g.restore();
+}
+function paintPad(g, t) {
+  const {cx, cy, r} = t;
+  g.save();
+  g.fillStyle = 'rgba(30,50,20,.22)'; g.beginPath(); g.arc(cx + 5, cy + 7, r + 10, 0, 7); g.fill();
+  g.fillStyle = EDGE; g.beginPath(); g.arc(cx, cy, r + 10, 0, 7); g.fill();
+  g.fillStyle = ASPH; g.beginPath(); g.arc(cx, cy, r + 2, 0, 7); g.fill();
+  g.lineWidth = 7; g.strokeStyle = COL.blue; g.beginPath(); g.arc(cx, cy, r - 7, 0, 7); g.stroke();
+  g.fillStyle = '#fff'; const h = r * .62, s = h * .22;
+  g.fillRect(cx - h * .5, cy - h * .5, s, h); g.fillRect(cx + h * .5 - s, cy - h * .5, s, h); g.fillRect(cx - h * .5, cy - s / 2, h, s);
+  g.restore();
+}
+const COMP = {};
+function composeMap(lk, id, TT) {
+  if (COMP[lk]) return COMP[lk];
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.drawImage(MAPIMG[id], 0, 0, W, H);
+  const rws = Object.values(TT).filter(t => t.kind === 'rw');
+  for (const t of rws) paintRunway(g, t, 0);
+  for (const t of rws) paintRunway(g, t, 1);
+  if (TT.blue) paintPad(g, TT.blue);
+  return COMP[lk] = c;
+}
+const LAYOUTS = {};
+// Runways for a level (lv >= 0), endless (-1) or the menu (-2, borrowing the newest level's layout).
+function layoutKey(lv) { return lv >= 0 ? 'lv' + lv : 'endless'; }
+function layoutOf(lv) {
+  const lk = layoutKey(lv);
+  if (LAYOUTS[lk]) return LAYOUTS[lk];
+  const L = LEVELS[lv], id = L?.map || 'sunny';
+  const cols = [...new Set((L ? L.types : R3).map(k => TYPES[k].c))];
+  const order = ['red', 'orange', 'yellow', 'blue'].filter(c => cols.includes(c));
+  const m = layMode(lv), seed = lv >= 0 ? 1009 + lv * 7919 : 4242;
+  // if the rules are too tight for this background, loosen them step by step
+  return LAYOUTS[lk] = layoutFor(id, order, m, seed) || layoutFor(id, order, {...m, lvl: 2}, seed + 1)
+    || layoutFor(id, order, {lvl: 2, pair: null}, seed + 2) || layoutFor(null, order, {lvl: 2, pair: null}, seed + 3);
+}
+
 function loadMap(id) { return MAPLOAD[id] ||= load(MAPS[id].img).then(i => { MAPIMG[id] = i; }); }
 // The menu shows the airport of the newest level you have reached, once its image is loaded.
-const menuMap = () => { const id = LEVELS[prog.unlocked - 1]?.map; return id && MAPIMG[id] ? id : 'sunny'; };
+const menuLv = () => { const lv = prog.unlocked - 1, id = LEVELS[lv]?.map; return id && MAPIMG[id] ? lv : -1; };
 function useMap(lv) {
-  mapId = LEVELS[lv]?.map || (lv === -2 ? menuMap() : 'sunny');
-  T = MAPS[mapId].T; MAP = MAPIMG[mapId];
+  const src = lv === -2 ? menuLv() : lv;
+  mapId = LEVELS[src]?.map || 'sunny';
+  T = layoutOf(src); lk = layoutKey(src);
+  MAP = MAPIMG[mapId] ? composeMap(lk, mapId, T) : null;
 }
 function fresh(st, lv = -1) {
   useMap(st === 'menu' ? -2 : lv);
@@ -468,10 +618,10 @@ function glow(g, x, y, rgb, r) {
   gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(.35, `rgba(${rgb},.55)`); gr.addColorStop(1, `rgba(${rgb},0)`);
   g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
-function lightsFor(id) {
+function lightsFor(id, TT) {
   if (LIGHTS[id]) return LIGHTS[id];
   const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const g = c.getContext('2d'), TT = MAPS[id].T;
+  const g = c.getContext('2d');
   for (const k in TT) {
     const tg = TT[k];
     if (tg.kind === 'rw') {
@@ -627,7 +777,7 @@ function render(now) {
   if (dark()) {
     ctx.fillStyle = wx === 'night' ? 'rgba(8,16,50,.64)' : wx === 'blizzard' ? 'rgba(20,30,62,.55)' : 'rgba(16,24,48,.58)'; ctx.fillRect(0, 0, W, H);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .85 + .15 * Math.sin(now / 400);
-    ctx.drawImage(lightsFor(mapId), 0, 0); ctx.restore();
+    ctx.drawImage(lightsFor(lk, T), 0, 0); ctx.restore();
   }
   const dp = drawing && S.planes.find(p => p.id === drawing.id);
   if (dp) drawTarget(TYPES[dp.k].c, now);
@@ -1127,7 +1277,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-if (location.search.includes('debug')) window.__rr = {get S() { return S; }, get view() { return {ox, oy, scale}; }, get T() { return T; }, W, H, rec, prog, settings, LEVELS, startLevel, panel};
+if (location.search.includes('debug')) window.__rr = {get S() { return S; }, get view() { return {ox, oy, scale}; }, get T() { return T; }, W, H, rec, prog, settings, LEVELS, startLevel, panel, layoutOf, composeMap, MAPIMG, loadMap};
 const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 let started = false;
 function start(saved) {
@@ -1149,7 +1299,7 @@ Promise.all([
   ...SPRITES.map(n => load(`assets/sprites/${n}.png`).then(i => { IMG[n] = i; SH[n] = silhouette(i); })),
   Promise.race([document.fonts?.load('700 20px Fredoka').catch(() => {}), new Promise(r => setTimeout(r, 1500))])])
   .then(() => {
-    MAP = MAPIMG[mapId];
+    if (MAPIMG[mapId]) MAP = composeMap(lk, mapId, T);
     $('loading').remove();
     setTimeout(() => Object.keys(MAPS).forEach(id => loadMap(id).catch(() => {})), 1500);
     const h = window.claude?.hot;
